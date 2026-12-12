@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
 import com.devhjs.runningtracker.domain.model.RunCheckpoint
 import com.devhjs.runningtracker.domain.model.RunPoint
+import com.devhjs.runningtracker.domain.tracking.RunCalculator
 import com.devhjs.runningtracker.fake.FakeGpsStatusClient
 import com.devhjs.runningtracker.fake.FakeTempRunDataSource
 import kotlinx.coroutines.flow.map
@@ -37,7 +38,8 @@ class RunningManagerImplTest {
      */
     private fun TestScope.createManager() = RunningManagerImpl(
         repository = RunSessionRepositoryImpl(gpsStatusClient, backgroundScope),
-        tempRunDataSource = tempRunDataSource
+        tempRunDataSource = tempRunDataSource,
+        calculator = RunCalculator { _, _ -> 10f }
     )
 
     // --- 초기 상태 ---

@@ -9,11 +9,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.devhjs.runningtracker.core.Constants.ACTION_PAUSE_SERVICE
 import com.devhjs.runningtracker.core.Constants.ACTION_START_OR_RESUME_SERVICE
 import com.devhjs.runningtracker.core.Constants.ACTION_STOP_SERVICE
+import com.devhjs.runningtracker.data.datasource.TempRunDataSourceImpl
 import com.devhjs.runningtracker.debug.DemoDataReceiver
 import com.devhjs.runningtracker.domain.model.RunStatus
 import com.devhjs.runningtracker.presentation.MainActivity
 import com.devhjs.runningtracker.service.TrackingService
 import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -72,6 +74,17 @@ class TrackingServiceTest {
                         assertEquals(paused.pathPoints.single(), resumed.pathPoints.first())
                         assertTrue(resumed.durationInMillis >= paused.durationInMillis)
                         session.first { it.durationInMillis > paused.durationInMillis }
+                        // 재개한 타이머도 누적 운동 시간 기준으로 체크포인트를 기록해야 한다.
+                        session.first { it.durationInMillis >= 5_000L }
+                        val storage = TempRunDataSourceImpl(context)
+                        var checkpoint = storage.restoreState()
+                        while (checkpoint == null) {
+                            delay(50)
+                            checkpoint = storage.restoreState()
+                        }
+                        assertTrue(checkpoint.timeInMillis >= 5_000L)
+                        assertEquals(2, checkpoint.pathPoints.size)
+                        assertEquals(paused.pathPoints.single().size, checkpoint.pathPoints.first().size)
                     }
                 } finally {
                     send(ACTION_STOP_SERVICE)

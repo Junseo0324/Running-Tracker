@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import com.devhjs.runningtracker.R
 import com.devhjs.runningtracker.core.Constants.NOTIFICATION_CHANNEL_ID
+import com.devhjs.runningtracker.domain.tracking.MonotonicClock
+import com.devhjs.runningtracker.domain.tracking.RunTimer
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -14,6 +16,10 @@ import dagger.hilt.android.scopes.ServiceScoped
 @Module
 @InstallIn(ServiceComponent::class)
 object ServiceModule {
+
+    @ServiceScoped
+    @Provides
+    fun provideRunTimer(clock: MonotonicClock) = RunTimer(clock)
 
     @ServiceScoped
     @Provides

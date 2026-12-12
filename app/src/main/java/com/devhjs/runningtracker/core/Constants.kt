@@ -2,7 +2,7 @@ package com.devhjs.runningtracker.core
 
 /**
  * 앱 전체에서 광범위하게 사용되는 상수들을 정의한 객체입니다.
- * 데이터베이스 설정, 서비스 인텐트 액션, 위치 및 타이머 업데이트 간격, 지도 UI 설정, 알림 채널 설정 등을 포함합니다.
+ * 데이터베이스 설정, 서비스 인텐트 액션, 지도 UI 설정, 알림 채널 설정 등을 포함합니다.
  */
 object Constants {
     // Room 데이터베이스의 파일 이름을 정의합니다.
@@ -16,9 +16,6 @@ object Constants {
     const val ACTION_STOP_SERVICE = "ACTION_STOP_SERVICE"
     // 알림 클릭 시 트래킹 화면으로 이동하기 위해 사용되는 인텐트 액션입니다.
     const val ACTION_SHOW_TRACKING_FRAGMENT = "ACTION_SHOW_TRACKING_FRAGMENT"
-
-    // 타이머가 갱신되는 주기(밀리초)입니다. UI 업데이트 빈도에 영향을 줍니다.
-    const val TIMER_UPDATE_INTERVAL = 50L
 
     // 지도 경로(Polyline)의 색상입니다. (빨간색)
     const val POLYLINE_COLOR = 0xFFFF0000.toInt() // Red

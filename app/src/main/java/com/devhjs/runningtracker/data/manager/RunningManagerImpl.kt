@@ -1,14 +1,13 @@
 package com.devhjs.runningtracker.data.manager
 
-import com.devhjs.runningtracker.core.util.MapUtils
 import com.devhjs.runningtracker.domain.datasource.TempRunDataSource
 import com.devhjs.runningtracker.domain.manager.RunningManager
 import com.devhjs.runningtracker.domain.model.RunCheckpoint
 import com.devhjs.runningtracker.domain.model.RunPoint
 import com.devhjs.runningtracker.domain.model.RunSessionState
-import com.devhjs.runningtracker.domain.model.RunStats
 import com.devhjs.runningtracker.domain.model.RunStatus
 import com.devhjs.runningtracker.domain.repository.RunSessionRepository
+import com.devhjs.runningtracker.domain.tracking.RunCalculator
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -16,7 +15,8 @@ import javax.inject.Singleton
 @Singleton
 class RunningManagerImpl @Inject constructor(
     private val repository: RunSessionRepository,
-    private val tempRunDataSource: TempRunDataSource
+    private val tempRunDataSource: TempRunDataSource,
+    private val calculator: RunCalculator
 ) : RunningManager {
     override val sessionState = repository.sessionState
 
@@ -36,8 +36,15 @@ class RunningManagerImpl @Inject constructor(
         }
     }
 
-    override suspend fun pauseRun() {
-        repository.update { if (it.isTracking) it.copy(status = RunStatus.PAUSED) else it }
+    override suspend fun pauseRun(elapsedMillis: Long?) {
+        repository.update { state ->
+            if (!state.isTracking) return@update state
+            val duration = maxOf(state.durationInMillis, elapsedMillis ?: 0L)
+            state.copy(
+                status = RunStatus.PAUSED,
+                stats = state.stats.copy(durationInMillis = duration)
+            )
+        }
     }
 
     override suspend fun stopRun() {
@@ -51,12 +58,9 @@ class RunningManagerImpl @Inject constructor(
             if (!state.isTracking) return@update state
             val segments = state.pathPoints
             val last = segments.lastOrNull().orEmpty()
-            val addedMeters = last.lastOrNull()?.let {
-                MapUtils.calculatePolylineLength(listOf(it, location))
-            } ?: 0f
             state.copy(
                 pathPoints = segments.dropLast(1) + listOf(last + location),
-                stats = state.stats.copy(distanceInMeters = state.stats.distanceInMeters + addedMeters)
+                stats = calculator.addPoint(state.stats, last.lastOrNull(), location)
             )
         }
     }
@@ -81,15 +85,13 @@ class RunningManagerImpl @Inject constructor(
         if (sessionState.value.sessionId != id) return
         try {
             val checkpoint = tempRunDataSource.restoreState() ?: return
-            val distance = checkpoint.pathPoints.fold(0f) { total, segment ->
-                total + MapUtils.calculatePolylineLength(segment)
-            }
+            val stats = calculator.restore(checkpoint.pathPoints, checkpoint.timeInMillis)
             // 1.6.0 파일에는 시작 시각이 없으므로 복구 시각으로 대체하지 않는다.
             repository.update {
                 if (it.sessionId != id) return@update it
                 it.copy(
                     status = RunStatus.PAUSED,
-                    stats = RunStats(distance, checkpoint.timeInMillis),
+                    stats = stats,
                     pathPoints = checkpoint.pathPoints
                 )
             }

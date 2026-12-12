@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.devhjs.runningtracker.core.Constants
+import com.devhjs.runningtracker.core.util.MapUtils
 import com.devhjs.runningtracker.data.datasource.TempRunDataSourceImpl
 import com.devhjs.runningtracker.data.local.RunningDatabase
 import com.devhjs.runningtracker.data.location.MockGpsStatusClient
@@ -13,6 +14,7 @@ import com.devhjs.runningtracker.data.manager.RunningManagerImpl
 import com.devhjs.runningtracker.data.repository.MainRepositoryImpl
 import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
 import com.devhjs.runningtracker.domain.region.CountryProvider
+import com.devhjs.runningtracker.domain.tracking.RunCalculator
 import com.devhjs.runningtracker.presentation.navigation.Screen
 import com.devhjs.runningtracker.presentation.result.ResultAction
 import com.devhjs.runningtracker.presentation.result.ResultEvent
@@ -45,7 +47,8 @@ class RunSessionRegressionTest {
         val gpsScope = CoroutineScope(Dispatchers.Default)
         val manager = RunningManagerImpl(
             RunSessionRepositoryImpl(MockGpsStatusClient(), gpsScope),
-            TempRunDataSourceImpl(context)
+            TempRunDataSourceImpl(context),
+            RunCalculator(MapUtils::distanceBetween)
         )
         val country = object : CountryProvider {
             override fun currentCountryCode() = "US"

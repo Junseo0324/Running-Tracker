@@ -5,6 +5,7 @@ import app.cash.turbine.test
 import com.devhjs.runningtracker.core.Constants
 import com.devhjs.runningtracker.data.manager.RunningManagerImpl
 import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
+import com.devhjs.runningtracker.domain.tracking.RunCalculator
 import com.devhjs.runningtracker.fake.FakeGpsStatusClient
 import com.devhjs.runningtracker.fake.FakeTempRunDataSource
 import com.devhjs.runningtracker.presentation.navigation.Screen
@@ -25,7 +26,8 @@ class RunViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         val manager = RunningManagerImpl(
             RunSessionRepositoryImpl(FakeGpsStatusClient(), backgroundScope),
-            FakeTempRunDataSource()
+            FakeTempRunDataSource(),
+            calculator = RunCalculator { _, _ -> 10f }
         )
         val vm = RunViewModel(manager)
         try {

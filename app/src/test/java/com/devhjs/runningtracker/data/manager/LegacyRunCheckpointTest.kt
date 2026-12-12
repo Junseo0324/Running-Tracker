@@ -5,6 +5,7 @@ import com.devhjs.runningtracker.data.datasource.TempRunDataSourceImpl
 import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
 import com.devhjs.runningtracker.domain.model.RunCheckpoint
 import com.devhjs.runningtracker.domain.model.RunPoint
+import com.devhjs.runningtracker.domain.tracking.RunCalculator
 import com.devhjs.runningtracker.fake.FakeGpsStatusClient
 import io.mockk.every
 import io.mockk.mockk
@@ -31,7 +32,8 @@ class LegacyRunCheckpointTest {
         }
         val manager = RunningManagerImpl(
             RunSessionRepositoryImpl(FakeGpsStatusClient(), backgroundScope),
-            TempRunDataSourceImpl(context)
+            TempRunDataSourceImpl(context),
+            calculator = RunCalculator { _, _ -> 10f }
         )
 
         manager.restoreState()

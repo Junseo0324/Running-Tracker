@@ -19,18 +19,16 @@ import com.devhjs.runningtracker.core.Constants.ACTION_START_OR_RESUME_SERVICE
 import com.devhjs.runningtracker.core.Constants.ACTION_STOP_SERVICE
 import com.devhjs.runningtracker.core.Constants.NOTIFICATION_CHANNEL_ID
 import com.devhjs.runningtracker.core.Constants.NOTIFICATION_ID
-import com.devhjs.runningtracker.core.Constants.TIMER_UPDATE_INTERVAL
 import com.devhjs.runningtracker.core.util.LocationUtils
 import com.devhjs.runningtracker.core.util.TimeUtils
 import com.devhjs.runningtracker.domain.location.LocationClient
 import com.devhjs.runningtracker.domain.manager.RunningManager
+import com.devhjs.runningtracker.domain.tracking.RunTimer
 import com.devhjs.runningtracker.presentation.MainActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -53,6 +51,8 @@ class TrackingService : LifecycleService() {
     lateinit var baseNotificationBuilder: NotificationCompat.Builder
     @Inject
     lateinit var runningManager: RunningManager
+    @Inject
+    lateinit var timer: RunTimer
 
     private val mainActivityPendingIntent: PendingIntent by lazy {
         val intent = Intent(this, MainActivity::class.java).apply {
@@ -124,20 +124,18 @@ class TrackingService : LifecycleService() {
             restoreJob.join()
             runningManager.startResumeRun()
             val baseline = runningManager.sessionState.value.durationInMillis
-            val started = System.currentTimeMillis()
-            var lastSecond = baseline / 1000L
-            while (isActive) {
-                val elapsed = baseline + (System.currentTimeMillis() - started)
+            var lastCheckpoint = baseline / CHECKPOINT_INTERVAL_MS
+            timer.restore(baseline)
+            timer.start()
+            timer.ticks().collect { elapsed ->
                 runningManager.updateDuration(elapsed)
-                val second = elapsed / 1000L
-                if (second > lastSecond) {
-                    lastSecond = second
-                    updateNotificationTime(elapsed)
-                    if (second % 5L == 0L) {
-                        lifecycleScope.launch { runningManager.persistState() }
-                    }
+                updateNotificationTime(elapsed)
+                // 절전 등으로 5초 경계를 건너뛰어도 최신 상태만 한 번 저장한다.
+                val checkpoint = elapsed / CHECKPOINT_INTERVAL_MS
+                if (checkpoint > lastCheckpoint) {
+                    lastCheckpoint = checkpoint
+                    lifecycleScope.launch { runningManager.persistState() }
                 }
-                delay(TIMER_UPDATE_INTERVAL)
             }
         }
     }
@@ -156,13 +154,15 @@ class TrackingService : LifecycleService() {
     private fun pauseService() {
         timerJob?.cancel()
         timerJob = null
-        lifecycleScope.launch { runningManager.pauseRun() }
+        val elapsed = timer.pause()
+        lifecycleScope.launch { runningManager.pauseRun(elapsed) }
     }
 
     private fun killService() {
         serviceKilled = true
         isFirstRun = true
         restoreJob.cancel()
+        timer.reset()
         timerJob?.cancel()
         timerJob = null
         lifecycleScope.launch { runningManager.stopRun() }
@@ -262,5 +262,9 @@ class TrackingService : LifecycleService() {
             NotificationManager.IMPORTANCE_LOW
         )
         notificationManager.createNotificationChannel(channel)
+    }
+
+    private companion object {
+        const val CHECKPOINT_INTERVAL_MS = 5_000L
     }
 }
