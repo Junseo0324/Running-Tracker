@@ -15,6 +15,7 @@ import com.devhjs.runningtracker.data.manager.RunningManagerImpl
 import com.devhjs.runningtracker.data.repository.MainRepositoryImpl
 import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
 import com.devhjs.runningtracker.domain.model.RunPoint
+import com.devhjs.runningtracker.domain.model.RunResultPhase
 import com.devhjs.runningtracker.domain.region.CountryProvider
 import com.devhjs.runningtracker.domain.repository.RunCheckpointRepository
 import com.devhjs.runningtracker.domain.tracking.RunCalculator
@@ -74,12 +75,12 @@ class RunSessionRegressionTest {
         var clears = 0
         val checkpoints = object : RunCheckpointRepository {
             override suspend fun load() = null
-            override suspend fun saveCurrent(sessionId: String) = Unit
+            override suspend fun saveCurrent(sessionId: String, expectedPhase: RunResultPhase) = Unit
             override suspend fun clear() { clears++ }
         }
         val calculator = RunCalculator(MapUtils::distanceBetween)
         val manager = RunningManagerImpl(
-            sessions, checkpoints, calculator, RestoreRunSessionUseCase(sessions, checkpoints, calculator)
+            sessions, checkpoints, calculator, RestoreRunSessionUseCase(sessions, checkpoints, calculator, repository::hasRunForSession)
         )
         val country = object : CountryProvider {
             override fun currentCountryCode() = "US"

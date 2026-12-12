@@ -14,6 +14,6 @@ fun testRunningManager(
 ): RunningManagerImpl {
     val checkpoints = RunCheckpointRepositoryImpl(repository, tempRunDataSource)
     return RunningManagerImpl(
-        repository, checkpoints, calculator, RestoreRunSessionUseCase(repository, checkpoints, calculator)
+        repository, checkpoints, calculator, RestoreRunSessionUseCase(repository, checkpoints, calculator) { false }
     )
 }

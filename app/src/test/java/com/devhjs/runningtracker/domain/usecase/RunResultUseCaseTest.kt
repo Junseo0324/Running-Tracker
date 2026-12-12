@@ -64,6 +64,7 @@ class RunResultUseCaseTest {
             sessions.update { it.copy(isGpsEnabled = false) }
         }
         assertEquals(RunResultOutcome.COMPLETED, save("run"))
+        assertEquals("run", record.captured.sessionId)
         assertEquals(1234L, record.captured.timestamp)
         assertEquals(1234, record.captured.distanceInMeters)
         assertEquals(600_000L, record.captured.timeInMillis)

@@ -3,7 +3,6 @@ package com.devhjs.runningtracker.data.local
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
@@ -12,21 +11,29 @@ import kotlinx.coroutines.flow.Flow
 interface RunDAO {
 
     /** @return 저장된 기록의 id */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert
     suspend fun insertRun(run: RunEntity): Long
 
     @Delete
     suspend fun deleteRun(run: RunEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert
     suspend fun insertPath(path: RunPathEntity)
 
     @Query("DELETE FROM run_path WHERE runId = :runId")
     suspend fun deletePathByRunId(runId: Int)
 
-    /** 기록과 경로를 한 트랜잭션으로 저장한다. 경로가 비어있으면 경로 행은 만들지 않는다. */
+    @Query("SELECT EXISTS(SELECT 1 FROM running_table WHERE sessionId = :sessionId)")
+    suspend fun hasRunForSession(sessionId: String): Boolean
+
+    /** 같은 세션의 재시도는 성공으로 처리하되 기존 기록과 경로를 절대 교체하지 않는다. */
     @Transaction
     suspend fun insertRunWithPath(run: RunEntity, encodedPath: String) {
+        run.sessionId?.let { sessionId ->
+            require(sessionId.isNotBlank())
+            if (hasRunForSession(sessionId)) return
+        }
+        // 세션 중복 외의 충돌은 실패시켜 기록과 경로를 모두 롤백한다.
         val runId = insertRun(run).toInt()
         if (encodedPath.isNotEmpty()) {
             insertPath(RunPathEntity(runId = runId, encodedPath = encodedPath))

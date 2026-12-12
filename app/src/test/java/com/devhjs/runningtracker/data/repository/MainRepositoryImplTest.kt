@@ -31,6 +31,7 @@ class MainRepositoryImplTest {
     private lateinit var repository: MainRepositoryImpl
 
     private val entity = RunEntity(
+        sessionId = "session-1",
         timestamp = 1_700_000_000_000L,
         avgSpeedInKMH = 9.5f,
         distanceInMeters = 5_000,
@@ -40,6 +41,7 @@ class MainRepositoryImplTest {
 
     private val run = Run(
         id = 1,
+        sessionId = "session-1",
         timestamp = 1_700_000_000_000L,
         avgSpeedInKMH = 9.5f,
         distanceInMeters = 5_000,
@@ -60,6 +62,7 @@ class MainRepositoryImplTest {
         repository.insertRun(run)
 
         coVerify(exactly = 1) { runDao.insertRunWithPath(any(), "") }
+        assertEquals("session-1", captured.captured.sessionId)
         assertEquals(1, captured.captured.id)
         assertEquals(run.timestamp, captured.captured.timestamp)
         assertEquals(run.distanceInMeters, captured.captured.distanceInMeters)
@@ -84,6 +87,7 @@ class MainRepositoryImplTest {
         repository.deleteRun(run)
 
         coVerify(exactly = 1) { runDao.deleteRunWithPath(any()) }
+        assertEquals("session-1", captured.captured.sessionId)
         assertEquals(1, captured.captured.id)
     }
 

@@ -16,6 +16,7 @@ class SaveRunUseCase(
     suspend operator fun invoke(sessionId: String) = finalizer.complete(sessionId) { session ->
         val stats = session.stats
         val run = Run(
+            sessionId = sessionId,
             timestamp = session.startedAt ?: System.currentTimeMillis(),
             avgSpeedInKMH = stats.avgSpeedInKmh,
             distanceInMeters = stats.distanceInMeters.toInt(),

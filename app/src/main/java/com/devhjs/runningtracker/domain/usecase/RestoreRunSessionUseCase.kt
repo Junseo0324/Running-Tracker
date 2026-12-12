@@ -13,7 +13,8 @@ import java.util.UUID
 class RestoreRunSessionUseCase(
     private val sessions: RunSessionRepository,
     private val checkpoints: RunCheckpointRepository,
-    private val calculator: RunCalculator
+    private val calculator: RunCalculator,
+    private val isSessionSaved: suspend (String) -> Boolean
 ) {
     suspend operator fun invoke() {
         val token = UUID.randomUUID().toString()
@@ -23,6 +24,12 @@ class RestoreRunSessionUseCase(
         if (sessions.sessionState.value.sessionId != token) return
         try {
             val saved = checkpoints.load() ?: return
+            // DB 커밋 후 파일 정리 전에 종료된 경우 이미 완료된 운동을 다시 재개하지 않는다.
+            if (saved.sessionId != null && isSessionSaved(saved.sessionId)) {
+                val current = sessions.sessionState.value
+                if (current.status == RunStatus.RESTORING && current.sessionId == token) checkpoints.clear()
+                return
+            }
             // 1.6.0은 거리와 시작 시각이 없다. 구간별로 거리를 계산하고 시작 시각은 비워 둔다.
             val stats = saved.distanceInMeters?.let { RunStats(it, saved.timeInMillis) }
                 ?: withContext(Dispatchers.Default) { calculator.restore(saved.pathPoints, saved.timeInMillis) }

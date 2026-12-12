@@ -11,7 +11,8 @@ fun RunEntity.toDomain(): Run {
         distanceInMeters = distanceInMeters,
         timeInMillis = timeInMillis,
         caloriesBurned = caloriesBurned,
-        img = img
+        img = img,
+        sessionId = sessionId
     )
 }
 
@@ -22,7 +23,8 @@ fun Run.toEntity(): RunEntity {
         distanceInMeters = distanceInMeters,
         timeInMillis = timeInMillis,
         caloriesBurned = caloriesBurned,
-        img = img
+        img = img,
+        sessionId = sessionId
     ).also {
         it.id = id
     }

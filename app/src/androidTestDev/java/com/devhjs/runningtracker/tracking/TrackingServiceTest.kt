@@ -36,6 +36,19 @@ import org.junit.runner.RunWith
 @SdkSuppress(minSdkVersion = 28)
 class TrackingServiceTest {
     @Test
+    fun installedApplicationOpensV3Database() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = EntryPointAccessors.fromApplication(
+            context, DemoDataReceiver.DemoEntryPoint::class.java
+        ).database().openHelper.readableDatabase
+        assertEquals(3, db.version)
+        db.query("PRAGMA integrity_check").use {
+            assertTrue(it.moveToFirst())
+            assertEquals("ok", it.getString(0))
+        }
+    }
+
+    @Test
     fun pauseAndResume_keepElapsedTimeAndStartANewSegment() = exerciseService(false)
 
     @Test

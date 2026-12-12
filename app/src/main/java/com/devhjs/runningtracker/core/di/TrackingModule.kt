@@ -30,8 +30,9 @@ object TrackingModule {
     fun provideRestoreRunSession(
         sessions: RunSessionRepository,
         checkpoints: RunCheckpointRepository,
-        calculator: RunCalculator
-    ) = RestoreRunSessionUseCase(sessions, checkpoints, calculator)
+        calculator: RunCalculator,
+        history: MainRepository
+    ) = RestoreRunSessionUseCase(sessions, checkpoints, calculator, history::hasRunForSession)
 
     @Provides
     fun provideRunResultFinalizer(

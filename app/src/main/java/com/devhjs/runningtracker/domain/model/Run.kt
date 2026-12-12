@@ -7,5 +7,6 @@ data class Run(
     val distanceInMeters: Int,
     val timeInMillis: Long,
     val caloriesBurned: Int,
-    val img: ByteArray? = null
+    val img: ByteArray? = null,
+    val sessionId: String? = null
 )

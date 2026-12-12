@@ -26,6 +26,10 @@ class RunResultFinalizer(
             var cleared = false
             try {
                 if (save != null && !saved) {
+                    // 1.6.0 임시 기록은 시작 시각과 세션 ID가 없다. DB 커밋 전에 발급한 ID를 남긴다.
+                    if (snapshot.startedAt == null) {
+                        checkpoints.saveCurrent(sessionId, RunResultPhase.SAVING)
+                    }
                     save(snapshot)
                     saved = true
                 }

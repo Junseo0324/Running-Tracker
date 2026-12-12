@@ -17,6 +17,8 @@ class MainRepositoryImpl @Inject constructor(
     val runDao: RunDAO
 ) : MainRepository {
 
+    override suspend fun hasRunForSession(sessionId: String) = runDao.hasRunForSession(sessionId)
+
     override suspend fun insertRun(run: Run, pathPoints: RunPath) {
         val encodedPath = withContext(Dispatchers.Default) { PolylineEncoder.encodePath(pathPoints) }
         runDao.insertRunWithPath(run.toEntity(), encodedPath)

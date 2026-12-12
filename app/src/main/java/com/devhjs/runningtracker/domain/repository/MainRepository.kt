@@ -5,6 +5,8 @@ import com.devhjs.runningtracker.domain.model.RunPath
 import kotlinx.coroutines.flow.Flow
 
 interface MainRepository {
+    suspend fun hasRunForSession(sessionId: String): Boolean
+
     /** 기록과 이동 경로(일시정지로 끊긴 구간 목록)를 함께 저장한다. */
     suspend fun insertRun(run: Run, pathPoints: RunPath = emptyList())
 

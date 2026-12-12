@@ -28,7 +28,7 @@ object AppModule {
         app,
         RunningDatabase::class.java,
         RUNNING_DATABASE_NAME
-    ).build()
+    ).addMigrations(RunningDatabase.MIGRATION_2_3).build()
 
     @Singleton
     @Provides
