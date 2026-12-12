@@ -1,12 +1,13 @@
 package com.devhjs.runningtracker.presentation.run
 
 import androidx.compose.runtime.Immutable
+import com.devhjs.runningtracker.domain.model.RunPath
 import com.google.android.gms.maps.model.LatLng
 
 @Immutable
 data class RunState(
     val isTracking: Boolean = false,
-    val pathPoints: List<List<LatLng>> = emptyList(),
+    val pathPoints: RunPath = emptyList(),
     val curTimeInMillis: Long = 0L,
     val isLocked: Boolean = false,
     val distanceInMeters: Float = 0f,

@@ -8,7 +8,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.location.Location
 import androidx.core.graphics.createBitmap
 import com.devhjs.runningtracker.core.util.ImageUtils
 import com.devhjs.runningtracker.core.util.MapUtils
@@ -17,7 +16,7 @@ import com.devhjs.runningtracker.data.local.RunDAO
 import com.devhjs.runningtracker.data.local.RunEntity
 import com.devhjs.runningtracker.data.local.RunningDatabase
 import com.devhjs.runningtracker.domain.manager.RunningManager
-import com.google.android.gms.maps.model.LatLng
+import com.devhjs.runningtracker.domain.model.RunPoint
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -149,12 +148,7 @@ class DemoDataReceiver : BroadcastReceiver() {
         val distance = MapUtils.calculatePolylineLength(path)
 
         manager.stopRun()
-        path.forEach { point ->
-            manager.addLocation(Location("demo").apply {
-                latitude = point.latitude
-                longitude = point.longitude
-            })
-        }
+        path.forEach { manager.addLocation(it) }
         manager.updateDuration((distance / 1000f * RUN_PACE_SEC_PER_KM).roundToLong() * 1000L)
         if (tracking) manager.startResumeRun() else manager.pauseRun()
 
@@ -163,8 +157,8 @@ class DemoDataReceiver : BroadcastReceiver() {
     }
 
     /** 순환 코스는 바퀴 수로, 편도 코스는 목표가 길면 왕복으로 거리를 맞춘다. */
-    private fun buildPath(course: Course, targetKm: Double): List<LatLng> {
-        val one = course.points.map { LatLng(it[0], it[1]) }
+    private fun buildPath(course: Course, targetKm: Double): List<RunPoint> {
+        val one = course.points.map { RunPoint(it[0], it[1]) }
         val oneKm = MapUtils.calculatePolylineLength(one) / 1000.0
         return if (course.loop) {
             val laps = (targetKm / oneKm).roundToInt().coerceAtLeast(1)
@@ -186,7 +180,7 @@ class DemoDataReceiver : BroadcastReceiver() {
         }.timeInMillis
 
     /** ResultViewModel.generatePolylineBitmap() 과 같은 규격(400x400, 검정 배경 + 초록 경로). */
-    private fun generatePathBitmap(path: List<LatLng>): Bitmap {
+    private fun generatePathBitmap(path: List<RunPoint>): Bitmap {
         val size = 400
         val bitmap = createBitmap(size, size)
         val canvas = Canvas(bitmap)

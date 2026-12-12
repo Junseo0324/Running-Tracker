@@ -1,6 +1,5 @@
 package com.devhjs.runningtracker.tracking
 
-import android.location.Location
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -49,7 +48,7 @@ class RunSessionRegressionTest {
         try {
             // 첫 좌표만 사용한다. 두 번째부터는 무작위 이동이므로 구간별 이동량을 고정한다.
             val start = MockLocationClient().getLocationFlow().first()
-            fun pointAt(offset: Double) = Location(start).apply { latitude += offset }
+            fun pointAt(offset: Double) = start.copy(latitude = start.latitude + offset)
             val segments = listOf(
                 listOf(start, pointAt(0.001)),
                 listOf(pointAt(0.100), pointAt(0.101))

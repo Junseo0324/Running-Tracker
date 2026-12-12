@@ -1,7 +1,7 @@
 package com.devhjs.runningtracker.domain.manager
 
-import android.location.Location
-import com.devhjs.runningtracker.service.Polylines
+import com.devhjs.runningtracker.domain.model.RunPath
+import com.devhjs.runningtracker.domain.model.RunPoint
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -17,7 +17,7 @@ interface RunningManager {
     val isTracking: StateFlow<Boolean>
 
     /** 현재 러닝의 경로 데이터 */
-    val pathPoints: StateFlow<Polylines>
+    val pathPoints: StateFlow<RunPath>
 
     /** 현재 러닝 시간 (밀리초) */
     val durationInMillis: StateFlow<Long>
@@ -37,7 +37,7 @@ interface RunningManager {
     suspend fun stopRun()
 
     /** 새로운 위치를 경로에 추가합니다. */
-    suspend fun addLocation(location: Location?)
+    suspend fun addLocation(location: RunPoint?)
 
     /** 
      * 경로에 빈 구간을 추가합니다. 

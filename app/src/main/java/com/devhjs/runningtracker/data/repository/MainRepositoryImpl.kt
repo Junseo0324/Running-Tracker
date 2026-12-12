@@ -5,8 +5,8 @@ import com.devhjs.runningtracker.data.local.RunDAO
 import com.devhjs.runningtracker.data.mapper.toDomain
 import com.devhjs.runningtracker.data.mapper.toEntity
 import com.devhjs.runningtracker.domain.model.Run
+import com.devhjs.runningtracker.domain.model.RunPath
 import com.devhjs.runningtracker.domain.repository.MainRepository
-import com.google.android.gms.maps.model.LatLng
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -17,7 +17,7 @@ class MainRepositoryImpl @Inject constructor(
     val runDao: RunDAO
 ) : MainRepository {
 
-    override suspend fun insertRun(run: Run, pathPoints: List<List<LatLng>>) {
+    override suspend fun insertRun(run: Run, pathPoints: RunPath) {
         val encodedPath = withContext(Dispatchers.Default) { PolylineEncoder.encodePath(pathPoints) }
         runDao.insertRunWithPath(run.toEntity(), encodedPath)
     }
@@ -28,7 +28,7 @@ class MainRepositoryImpl @Inject constructor(
 
     override suspend fun getRunById(id: Int): Run? = runDao.getRunById(id)?.toDomain()
 
-    override suspend fun getRunPath(runId: Int): List<List<LatLng>> {
+    override suspend fun getRunPath(runId: Int): RunPath {
         val encoded = runDao.getEncodedPath(runId) ?: return emptyList()
         return withContext(Dispatchers.Default) { PolylineEncoder.decodePath(encoded) }
     }

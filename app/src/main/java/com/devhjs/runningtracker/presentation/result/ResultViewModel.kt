@@ -9,21 +9,22 @@ import androidx.core.graphics.createBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.devhjs.runningtracker.core.Constants
+import com.devhjs.runningtracker.core.defaultCoupangLink
 import com.devhjs.runningtracker.core.util.ImageUtils
 import com.devhjs.runningtracker.core.util.MapUtils
 import com.devhjs.runningtracker.domain.affiliate.CoupangRecommender
 import com.devhjs.runningtracker.domain.manager.RunningManager
 import com.devhjs.runningtracker.domain.model.Run
-import com.devhjs.runningtracker.domain.repository.MainRepository
 import com.devhjs.runningtracker.domain.region.CountryProvider
+import com.devhjs.runningtracker.domain.repository.MainRepository
 import com.devhjs.runningtracker.presentation.navigation.Screen
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
@@ -44,7 +45,6 @@ class ResultViewModel @Inject constructor(
 
     private val _event = MutableSharedFlow<ResultEvent>()
     val event = _event.asSharedFlow()
-
 
     init {
         viewModelScope.launch {
@@ -85,7 +85,9 @@ class ResultViewModel @Inject constructor(
                 distanceInMeters = distanceInMeters,
                 avgSpeed = avgSpeed,
                 caloriesBurned = caloriesBurned,
-                coupangRecommendation = CoupangRecommender.forRun(distanceInMeters, countryCode)
+                coupangRecommendation = CoupangRecommender.forRun(
+                    distanceInMeters, countryCode, ::defaultCoupangLink
+                )
             )
         }
     }

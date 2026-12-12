@@ -1,7 +1,7 @@
 package com.devhjs.runningtracker.data.location
 
-import android.location.Location
 import com.devhjs.runningtracker.domain.location.LocationClient
+import com.devhjs.runningtracker.domain.model.RunPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -14,20 +14,12 @@ import kotlin.random.Random
  */
 class MockLocationClient @Inject constructor() : LocationClient {
     
-    override fun getLocationFlow(): Flow<Location> = flow {
+    override fun getLocationFlow(): Flow<RunPoint> = flow {
         var lat = 37.5665
         var lng = 126.9780
         
         while (true) {
-            val location = Location("mock_provider").apply {
-                latitude = lat
-                longitude = lng
-                accuracy = 5f
-                time = System.currentTimeMillis()
-                elapsedRealtimeNanos = System.nanoTime()
-            }
-            
-            emit(location)
+            emit(RunPoint(lat, lng, timestampMillis = System.currentTimeMillis(), accuracyMeters = 5f))
             delay(1000L) // 1초 간격
             
             // 약간의 랜덤 이동 시뮬레이션 (약 몇 미터 정도)

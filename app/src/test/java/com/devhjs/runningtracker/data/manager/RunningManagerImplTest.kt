@@ -1,13 +1,10 @@
 package com.devhjs.runningtracker.data.manager
 
-import android.location.Location
 import app.cash.turbine.test
-import com.devhjs.runningtracker.data.local.SerializableLatLng
-import com.devhjs.runningtracker.data.local.TempRunState
+import com.devhjs.runningtracker.domain.model.RunCheckpoint
+import com.devhjs.runningtracker.domain.model.RunPoint
 import com.devhjs.runningtracker.fake.FakeGpsStatusClient
 import com.devhjs.runningtracker.fake.FakeTempRunDataSource
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -41,11 +38,6 @@ class RunningManagerImplTest {
         tempRunDataSource = tempRunDataSource,
         externalScope = backgroundScope
     )
-
-    private fun locationOf(lat: Double, lng: Double): Location = mockk<Location>().also {
-        every { it.latitude } returns lat
-        every { it.longitude } returns lng
-    }
 
     // --- 초기 상태 ---
 
@@ -88,7 +80,7 @@ class RunningManagerImplTest {
     fun `stopRun은 추적을 멈추고 경로와 시간을 초기화한다`() = runTest {
         val manager = createManager()
         manager.startResumeRun()
-        manager.addLocation(locationOf(37.0, 127.0))
+        manager.addLocation(RunPoint(37.0, 127.0))
         manager.updateDuration(5_000L)
 
         manager.stopRun()
@@ -115,7 +107,7 @@ class RunningManagerImplTest {
     fun `첫 addLocation은 폴리라인을 새로 만들어 좌표를 담는다`() = runTest {
         val manager = createManager()
 
-        manager.addLocation(locationOf(37.5, 127.0))
+        manager.addLocation(RunPoint(37.5, 127.0))
 
         val pathPoints = manager.pathPoints.value
         assertEquals(1, pathPoints.size)
@@ -128,9 +120,9 @@ class RunningManagerImplTest {
     fun `연속된 addLocation은 마지막 폴리라인에 누적된다`() = runTest {
         val manager = createManager()
 
-        manager.addLocation(locationOf(37.0, 127.0))
-        manager.addLocation(locationOf(37.1, 127.1))
-        manager.addLocation(locationOf(37.2, 127.2))
+        manager.addLocation(RunPoint(37.0, 127.0))
+        manager.addLocation(RunPoint(37.1, 127.1))
+        manager.addLocation(RunPoint(37.2, 127.2))
 
         val pathPoints = manager.pathPoints.value
         assertEquals(1, pathPoints.size)
@@ -140,7 +132,7 @@ class RunningManagerImplTest {
     @Test
     fun `location이 null이면 경로가 변하지 않는다`() = runTest {
         val manager = createManager()
-        manager.addLocation(locationOf(37.0, 127.0))
+        manager.addLocation(RunPoint(37.0, 127.0))
         val before = manager.pathPoints.value.first().size
 
         manager.addLocation(null)
@@ -151,10 +143,10 @@ class RunningManagerImplTest {
     @Test
     fun `addEmptyPolyline 이후의 좌표는 새 폴리라인에 담긴다`() = runTest {
         val manager = createManager()
-        manager.addLocation(locationOf(37.0, 127.0))
+        manager.addLocation(RunPoint(37.0, 127.0))
 
         manager.addEmptyPolyline()
-        manager.addLocation(locationOf(37.5, 127.5))
+        manager.addLocation(RunPoint(37.5, 127.5))
 
         val pathPoints = manager.pathPoints.value
         assertEquals(2, pathPoints.size)
@@ -170,11 +162,11 @@ class RunningManagerImplTest {
         manager.pathPoints.test {
             assertTrue(awaitItem().isEmpty())
 
-            manager.addLocation(locationOf(37.0, 127.0))
+            manager.addLocation(RunPoint(37.0, 127.0))
             val first = awaitItem()
             assertEquals(1, first.first().size)
 
-            manager.addLocation(locationOf(37.1, 127.1))
+            manager.addLocation(RunPoint(37.1, 127.1))
             val second = awaitItem()
 
             // 이전 방출본이 뒤늦게 오염되지 않아야 StateFlow 구독자가 변경을 감지할 수 있다
@@ -199,11 +191,11 @@ class RunningManagerImplTest {
     // --- 임시 저장 / 복구 ---
 
     @Test
-    fun `persistState는 현재 시간과 경로를 직렬화 가능한 형태로 저장한다`() = runTest {
+    fun `persistState는 현재 시간과 경로를 체크포인트로 전달한다`() = runTest {
         val manager = createManager()
         manager.updateDuration(60_000L)
-        manager.addLocation(locationOf(37.0, 127.0))
-        manager.addLocation(locationOf(37.1, 127.1))
+        manager.addLocation(RunPoint(37.0, 127.0))
+        manager.addLocation(RunPoint(37.1, 127.1))
 
         manager.persistState()
 
@@ -213,8 +205,8 @@ class RunningManagerImplTest {
         assertEquals(
             listOf(
                 listOf(
-                    SerializableLatLng(37.0, 127.0),
-                    SerializableLatLng(37.1, 127.1)
+                    RunPoint(37.0, 127.0),
+                    RunPoint(37.1, 127.1)
                 )
             ),
             saved?.pathPoints
@@ -223,11 +215,11 @@ class RunningManagerImplTest {
 
     @Test
     fun `restoreState는 저장된 시간과 경로를 그대로 되살린다`() = runTest {
-        tempRunDataSource.savedState = TempRunState(
+        tempRunDataSource.savedState = RunCheckpoint(
             timeInMillis = 90_000L,
             pathPoints = listOf(
-                listOf(SerializableLatLng(37.0, 127.0), SerializableLatLng(37.1, 127.1)),
-                listOf(SerializableLatLng(37.5, 127.5))
+                listOf(RunPoint(37.0, 127.0), RunPoint(37.1, 127.1)),
+                listOf(RunPoint(37.5, 127.5))
             )
         )
         val manager = createManager()
@@ -258,7 +250,7 @@ class RunningManagerImplTest {
     fun `persistState 후 새 매니저에서 restoreState하면 상태가 이어진다`() = runTest {
         val original = createManager()
         original.updateDuration(30_000L)
-        original.addLocation(locationOf(37.0, 127.0))
+        original.addLocation(RunPoint(37.0, 127.0))
         original.persistState()
 
         val restored = createManager()

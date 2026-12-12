@@ -5,13 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.devhjs.runningtracker.domain.location.LocationClient
 import com.devhjs.runningtracker.domain.manager.RunningManager
 import com.devhjs.runningtracker.presentation.navigation.Screen
-import com.google.android.gms.maps.model.LatLng
+import com.devhjs.runningtracker.presentation.util.toLatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -77,7 +77,7 @@ class HomeViewModel @Inject constructor(
                 locationClient.getLocationFlow().collect { location ->
                     _state.update { state -> 
                         state.copy(
-                            currentLocation = LatLng(location.latitude, location.longitude),
+                            currentLocation = location.toLatLng(),
                             isLocationLoading = false
                         )
                     }

@@ -2,9 +2,10 @@ package com.devhjs.runningtracker.presentation.history
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.devhjs.runningtracker.core.defaultCoupangLink
 import com.devhjs.runningtracker.domain.affiliate.CoupangRecommender
-import com.devhjs.runningtracker.domain.repository.MainRepository
 import com.devhjs.runningtracker.domain.region.CountryProvider
+import com.devhjs.runningtracker.domain.repository.MainRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +39,9 @@ class RunHistoryViewModel @Inject constructor(
                 it.copy(
                     runs = runs,
                     isLoaded = true,
-                    coupangRecommendations = CoupangRecommender.forHistory(totalDistance, countryCode)
+                    coupangRecommendations = CoupangRecommender.forHistory(
+                        totalDistance, countryCode, ::defaultCoupangLink
+                    )
                 )
             }
         }.launchIn(viewModelScope)

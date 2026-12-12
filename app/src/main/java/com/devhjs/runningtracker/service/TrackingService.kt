@@ -25,16 +25,12 @@ import com.devhjs.runningtracker.core.util.TimeUtils
 import com.devhjs.runningtracker.domain.location.LocationClient
 import com.devhjs.runningtracker.domain.manager.RunningManager
 import com.devhjs.runningtracker.presentation.MainActivity
-import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import timber.log.Timber
-
-typealias Polyline = MutableList<LatLng>
-typealias Polylines = MutableList<Polyline>
+import javax.inject.Inject
 
 /**
  * 러닝 기록을 백그라운드에서 추적하기 위한 포그라운드 서비스입니다.
@@ -69,7 +65,6 @@ class TrackingService : LifecycleService() {
 
     // 현재 상태에 따라 업데이트될 알림 빌더
     lateinit var trackingNotificationBuilder: NotificationCompat.Builder
-
 
     override fun onCreate() {
         super.onCreate()

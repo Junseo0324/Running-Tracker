@@ -6,6 +6,7 @@ import com.devhjs.runningtracker.core.Constants
 import com.devhjs.runningtracker.core.util.MapUtils
 import com.devhjs.runningtracker.domain.manager.RunningManager
 import com.devhjs.runningtracker.presentation.navigation.Screen
+import com.devhjs.runningtracker.presentation.util.toLatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,11 +39,10 @@ class RunViewModel @Inject constructor(
         // 이동 경로 좌표
         viewModelScope.launch {
             runningManager.pathPoints.collect { pathPoints ->
-                val newPathPoints = pathPoints.map { it.toList() }
                 _state.update { 
                     it.copy(
-                        pathPoints = newPathPoints,
-                        currentLocation = pathPoints.lastOrNull()?.lastOrNull()
+                        pathPoints = pathPoints,
+                        currentLocation = pathPoints.lastOrNull()?.lastOrNull()?.toLatLng()
                     ) 
                 }
                 updateStats()                
@@ -118,7 +118,3 @@ class RunViewModel @Inject constructor(
         }
     }
 }
-
-
-
-

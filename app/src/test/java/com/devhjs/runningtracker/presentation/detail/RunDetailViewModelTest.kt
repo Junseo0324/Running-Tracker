@@ -3,9 +3,9 @@ package com.devhjs.runningtracker.presentation.detail
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.devhjs.runningtracker.domain.model.Run
+import com.devhjs.runningtracker.domain.model.RunPoint
 import com.devhjs.runningtracker.domain.region.CountryProvider
 import com.devhjs.runningtracker.domain.repository.MainRepository
-import com.google.android.gms.maps.model.LatLng
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -38,7 +38,7 @@ class RunDetailViewModelTest {
         timeInMillis = 1_200_000L,
         caloriesBurned = 180
     )
-    private val path = listOf(listOf(LatLng(37.5, 127.0), LatLng(37.501, 127.001)))
+    private val path = listOf(listOf(RunPoint(37.5, 127.0), RunPoint(37.501, 127.001)))
 
     @Before
     fun setUp() {

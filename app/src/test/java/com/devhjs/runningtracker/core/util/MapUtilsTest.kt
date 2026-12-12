@@ -1,7 +1,7 @@
 package com.devhjs.runningtracker.core.util
 
 import android.location.Location
-import com.google.android.gms.maps.model.LatLng
+import com.devhjs.runningtracker.domain.model.RunPoint
 import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
@@ -50,7 +50,7 @@ class MapUtilsTest {
 
     @Test
     fun `좌표가 1개뿐이면 구간이 없으므로 길이는 0이다`() {
-        val result = MapUtils.calculatePolylineLength(listOf(LatLng(37.0, 127.0)))
+        val result = MapUtils.calculatePolylineLength(listOf(RunPoint(37.0, 127.0)))
 
         assertEquals(0f, result, 0f)
         verify(exactly = 0) { Location.distanceBetween(any(), any(), any(), any(), any()) }
@@ -58,7 +58,7 @@ class MapUtilsTest {
 
     @Test
     fun `좌표가 2개면 구간 1개의 거리를 반환한다`() {
-        val polyline = listOf(LatLng(37.0, 127.0), LatLng(37.1, 127.1))
+        val polyline = listOf(RunPoint(37.0, 127.0), RunPoint(37.1, 127.1))
 
         val result = MapUtils.calculatePolylineLength(polyline)
 
@@ -69,10 +69,10 @@ class MapUtilsTest {
     @Test
     fun `좌표가 N개면 N-1개 구간의 거리가 누적된다`() {
         val polyline = listOf(
-            LatLng(37.0, 127.0),
-            LatLng(37.1, 127.1),
-            LatLng(37.2, 127.2),
-            LatLng(37.3, 127.3)
+            RunPoint(37.0, 127.0),
+            RunPoint(37.1, 127.1),
+            RunPoint(37.2, 127.2),
+            RunPoint(37.3, 127.3)
         )
 
         val result = MapUtils.calculatePolylineLength(polyline)
@@ -83,8 +83,8 @@ class MapUtilsTest {
 
     @Test
     fun `인접한 두 좌표를 순서대로 전달한다`() {
-        val first = LatLng(37.0, 127.0)
-        val second = LatLng(37.5, 127.5)
+        val first = RunPoint(37.0, 127.0)
+        val second = RunPoint(37.5, 127.5)
 
         MapUtils.calculatePolylineLength(listOf(first, second))
 

@@ -33,13 +33,14 @@ import com.devhjs.runningtracker.core.Constants.POLYLINE_COLOR
 import com.devhjs.runningtracker.core.Constants.POLYLINE_WIDTH
 import com.devhjs.runningtracker.core.util.ImageUtils
 import com.devhjs.runningtracker.core.util.TimeUtils
+import com.devhjs.runningtracker.domain.model.RunPath
 import com.devhjs.runningtracker.presentation.designsystem.RunningGreen
 import com.devhjs.runningtracker.presentation.designsystem.TextGrey
 import com.devhjs.runningtracker.presentation.designsystem.TextWhite
 import com.devhjs.runningtracker.presentation.util.formatDistanceKm
 import com.devhjs.runningtracker.presentation.util.ltrIsolate
+import com.devhjs.runningtracker.presentation.util.toMapSegments
 import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
@@ -114,7 +115,7 @@ private fun SummaryStat(
  */
 @Composable
 fun RouteMap(
-    pathPoints: List<List<LatLng>>,
+    pathPoints: RunPath,
     modifier: Modifier = Modifier
 ) {
     val cameraPositionState = rememberCameraPositionState()
@@ -122,8 +123,9 @@ fun RouteMap(
     // 지도 크기가 정해지기 전에 newLatLngBounds 를 쓰면 예외가 나므로 로드 이후에 카메라를 옮긴다.
     var isMapLoaded by remember { mutableStateOf(false) }
 
-    LaunchedEffect(pathPoints, isMapLoaded) {
-        val allPoints = pathPoints.flatten()
+    val mapSegments = remember(pathPoints) { pathPoints.toMapSegments() }
+    LaunchedEffect(mapSegments, isMapLoaded) {
+        val allPoints = mapSegments.flatten()
         if (!isMapLoaded || allPoints.isEmpty()) return@LaunchedEffect
 
         val bounds = LatLngBounds.Builder().apply { allPoints.forEach { include(it) } }.build()
@@ -153,7 +155,7 @@ fun RouteMap(
             ),
             onMapLoaded = { isMapLoaded = true }
         ) {
-            pathPoints.forEach { polyline ->
+            mapSegments.forEach { polyline ->
                 Polyline(
                     points = polyline,
                     color = Color(POLYLINE_COLOR),

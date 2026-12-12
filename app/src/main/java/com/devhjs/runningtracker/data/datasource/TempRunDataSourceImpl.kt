@@ -1,9 +1,11 @@
 package com.devhjs.runningtracker.data.datasource
 
 import android.content.Context
-import com.devhjs.runningtracker.data.local.SerializableLatLng
 import com.devhjs.runningtracker.data.local.TempRunState
+import com.devhjs.runningtracker.data.mapper.toDomain
+import com.devhjs.runningtracker.data.mapper.toTempRunState
 import com.devhjs.runningtracker.domain.datasource.TempRunDataSource
+import com.devhjs.runningtracker.domain.model.RunCheckpoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,16 +26,9 @@ class TempRunDataSourceImpl @Inject constructor(
      * 메인 스레드를 붙잡게 되므로(TrackingService 는 lifecycleScope = Main 에서 호출한다)
      * 반드시 IO 디스패처로 넘긴다.
      */
-    override suspend fun persistState(
-        timeInMillis: Long,
-        pathPoints: List<List<SerializableLatLng>>
-    ) = withContext(Dispatchers.IO) {
+    override suspend fun persistState(checkpoint: RunCheckpoint) = withContext(Dispatchers.IO) {
         try {
-            val state = TempRunState(
-                timeInMillis = timeInMillis,
-                pathPoints = pathPoints
-            )
-            val jsonString = json.encodeToString(state)
+            val jsonString = json.encodeToString(checkpoint.toTempRunState())
             context.openFileOutput(TEMP_RUN_FILE, Context.MODE_PRIVATE).use {
                 it.write(jsonString.toByteArray())
             }
@@ -42,13 +37,13 @@ class TempRunDataSourceImpl @Inject constructor(
         }
     }
 
-    override suspend fun restoreState(): TempRunState? = withContext(Dispatchers.IO) {
+    override suspend fun restoreState(): RunCheckpoint? = withContext(Dispatchers.IO) {
         try {
             val file = File(context.filesDir, TEMP_RUN_FILE)
             if (file.exists()) {
                 val jsonString =
                     context.openFileInput(TEMP_RUN_FILE).bufferedReader().use { it.readText() }
-                json.decodeFromString<TempRunState>(jsonString)
+                json.decodeFromString<TempRunState>(jsonString).toDomain()
             } else {
                 null
             }

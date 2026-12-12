@@ -1,6 +1,6 @@
 package com.devhjs.runningtracker.core.util
 
-import com.google.android.gms.maps.model.LatLng
+import com.devhjs.runningtracker.domain.model.RunPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,9 +11,9 @@ class PolylineEncoderTest {
     fun `구글 문서의 예제 좌표를 같은 문자열로 인코딩한다`() {
         // https://developers.google.com/maps/documentation/utilities/polylinealgorithm
         val points = listOf(
-            LatLng(38.5, -120.2),
-            LatLng(40.7, -120.95),
-            LatLng(43.252, -126.453)
+            RunPoint(38.5, -120.2),
+            RunPoint(40.7, -120.95),
+            RunPoint(43.252, -126.453)
         )
 
         assertEquals("_p~iF~ps|U_ulLnnqC_mqNvxq`@", PolylineEncoder.encode(points))
@@ -22,9 +22,9 @@ class PolylineEncoderTest {
     @Test
     fun `인코딩한 뒤 복원하면 소수점 5자리까지 같은 좌표가 나온다`() {
         val points = listOf(
-            LatLng(37.56651, 126.97801),
-            LatLng(37.56662, 126.97790),
-            LatLng(37.56640, 126.97815)
+            RunPoint(37.56651, 126.97801),
+            RunPoint(37.56662, 126.97790),
+            RunPoint(37.56640, 126.97815)
         )
 
         val decoded = PolylineEncoder.decode(PolylineEncoder.encode(points))
@@ -39,8 +39,8 @@ class PolylineEncoderTest {
     @Test
     fun `일시정지로 끊긴 여러 구간을 그대로 복원한다`() {
         val path = listOf(
-            listOf(LatLng(37.5, 127.0), LatLng(37.501, 127.001)),
-            listOf(LatLng(37.502, 127.002))
+            listOf(RunPoint(37.5, 127.0), RunPoint(37.501, 127.001)),
+            listOf(RunPoint(37.502, 127.002))
         )
 
         val decoded = PolylineEncoder.decodePath(PolylineEncoder.encodePath(path))
@@ -58,7 +58,7 @@ class PolylineEncoderTest {
 
     @Test
     fun `1시간 분량 좌표도 좌표당 수 바이트로 압축된다`() {
-        val points = List(3_600) { i -> LatLng(37.5 + i * 0.00003, 127.0 + i * 0.00002) }
+        val points = List(3_600) { i -> RunPoint(37.5 + i * 0.00003, 127.0 + i * 0.00002) }
 
         val encoded = PolylineEncoder.encode(points)
 

@@ -1,7 +1,5 @@
 package com.devhjs.runningtracker.domain.affiliate
 
-import com.devhjs.runningtracker.core.Constants
-
 /** 표시 문구는 화면 쪽 문자열 리소스에서 카테고리별로 고른다. */
 enum class CoupangCategory { RUNNING_SHOES, GEAR, NUTRITION, ELECTROLYTE, SOCKS, APPAREL, WATCH }
 
@@ -50,7 +48,7 @@ object CoupangRecommender {
     fun forRun(
         distanceInMeters: Float,
         countryCode: String,
-        linkOf: (CoupangCategory) -> CoupangLink = ::defaultLink
+        linkOf: (CoupangCategory) -> CoupangLink
     ): CoupangRecommendation? {
         if (!isAvailableIn(countryCode)) return null
         val category = if (distanceInMeters >= LONG_RUN_METERS) CoupangCategory.NUTRITION else CoupangCategory.GEAR
@@ -60,7 +58,7 @@ object CoupangRecommender {
     fun forHistory(
         totalDistanceInMeters: Long,
         countryCode: String,
-        linkOf: (CoupangCategory) -> CoupangLink = ::defaultLink
+        linkOf: (CoupangCategory) -> CoupangLink
     ): List<CoupangRecommendation> {
         if (!isAvailableIn(countryCode)) return emptyList()
         val shoeMileageKm = (totalDistanceInMeters / 1000).takeIf { totalDistanceInMeters >= SHOE_REPLACE_METERS }
@@ -80,22 +78,5 @@ object CoupangRecommender {
             url = link.url,
             imageUrl = link.imageUrl.ifBlank { null }
         )
-    }
-
-    private fun defaultLink(category: CoupangCategory): CoupangLink = when (category) {
-        CoupangCategory.RUNNING_SHOES ->
-            CoupangLink(Constants.COUPANG_LINK_RUNNING_SHOES, Constants.COUPANG_IMAGE_RUNNING_SHOES)
-        CoupangCategory.GEAR ->
-            CoupangLink(Constants.COUPANG_LINK_GEAR, Constants.COUPANG_IMAGE_GEAR)
-        CoupangCategory.NUTRITION ->
-            CoupangLink(Constants.COUPANG_LINK_NUTRITION, Constants.COUPANG_IMAGE_NUTRITION)
-        CoupangCategory.ELECTROLYTE ->
-            CoupangLink(Constants.COUPANG_LINK_ELECTROLYTE, Constants.COUPANG_IMAGE_ELECTROLYTE)
-        CoupangCategory.SOCKS ->
-            CoupangLink(Constants.COUPANG_LINK_SOCKS, Constants.COUPANG_IMAGE_SOCKS)
-        CoupangCategory.APPAREL ->
-            CoupangLink(Constants.COUPANG_LINK_APPAREL, Constants.COUPANG_IMAGE_APPAREL)
-        CoupangCategory.WATCH ->
-            CoupangLink(Constants.COUPANG_LINK_WATCH, Constants.COUPANG_IMAGE_WATCH)
     }
 }

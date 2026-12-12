@@ -1,11 +1,11 @@
 package com.devhjs.runningtracker.data.repository
 
 import app.cash.turbine.test
-import com.devhjs.runningtracker.data.local.RunDAO
 import com.devhjs.runningtracker.core.util.PolylineEncoder
+import com.devhjs.runningtracker.data.local.RunDAO
 import com.devhjs.runningtracker.data.local.RunEntity
 import com.devhjs.runningtracker.domain.model.Run
-import com.google.android.gms.maps.model.LatLng
+import com.devhjs.runningtracker.domain.model.RunPoint
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -67,7 +67,7 @@ class MainRepositoryImplTest {
 
     @Test
     fun `insertRun은 경로를 인코딩해 기록과 함께 저장한다`() = runTest {
-        val path = listOf(listOf(LatLng(37.5, 127.0), LatLng(37.501, 127.001)))
+        val path = listOf(listOf(RunPoint(37.5, 127.0), RunPoint(37.501, 127.001)))
         val encoded = slot<String>()
         coEvery { runDao.insertRunWithPath(any(), capture(encoded)) } just Runs
 
@@ -98,7 +98,7 @@ class MainRepositoryImplTest {
 
     @Test
     fun `getRunPath는 저장된 경로를 복원하고 경로가 없으면 빈 리스트를 돌려준다`() = runTest {
-        val path = listOf(listOf(LatLng(37.5, 127.0)), listOf(LatLng(37.502, 127.002)))
+        val path = listOf(listOf(RunPoint(37.5, 127.0)), listOf(RunPoint(37.502, 127.002)))
         coEvery { runDao.getEncodedPath(1) } returns PolylineEncoder.encodePath(path)
         coEvery { runDao.getEncodedPath(2) } returns null
 

@@ -2,11 +2,13 @@ package com.devhjs.runningtracker.data.manager
 
 import android.content.Context
 import com.devhjs.runningtracker.data.datasource.TempRunDataSourceImpl
+import com.devhjs.runningtracker.domain.model.RunCheckpoint
+import com.devhjs.runningtracker.domain.model.RunPoint
 import com.devhjs.runningtracker.fake.FakeGpsStatusClient
-import com.google.android.gms.maps.model.LatLng
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -36,11 +38,32 @@ class LegacyRunCheckpointTest {
         assertEquals(90_500L, manager.durationInMillis.value)
         assertEquals(
             listOf(
-                listOf(LatLng(37.5665, 126.978), LatLng(37.5675, 126.978)),
-                listOf(LatLng(37.58, 127.01), LatLng(37.581, 127.01)),
+                listOf(RunPoint(37.5665, 126.978), RunPoint(37.5675, 126.978)),
+                listOf(RunPoint(37.58, 127.01), RunPoint(37.581, 127.01)),
                 emptyList()
             ),
             manager.pathPoints.value
         )
+    }
+
+    @Test
+    fun `새 GPS 메타데이터가 있어도 1_6_0 JSON 구조로 저장한다`() = runTest {
+        val file = folder.newFile("temp_run_state.json")
+        val context = mockk<Context> {
+            every { openFileOutput(file.name, Context.MODE_PRIVATE) } answers { file.outputStream() }
+        }
+        val checkpoint = RunCheckpoint(
+            timeInMillis = 90_500L,
+            pathPoints = listOf(
+                listOf(RunPoint(37.5665, 126.978, 1_700_000_000_000L, 4.5f), RunPoint(37.5675, 126.978)),
+                listOf(RunPoint(37.58, 127.01), RunPoint(37.581, 127.01)),
+                emptyList()
+            )
+        )
+
+        TempRunDataSourceImpl(context).persistState(checkpoint)
+
+        val sample = checkNotNull(javaClass.getResource("/fixtures/temp_run_state_1_6_0.json"))
+        assertEquals(Json.parseToJsonElement(sample.readText()), Json.parseToJsonElement(file.readText()))
     }
 }

@@ -3,9 +3,10 @@ package com.devhjs.runningtracker.presentation.detail
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.devhjs.runningtracker.core.defaultCoupangLink
 import com.devhjs.runningtracker.domain.affiliate.CoupangRecommender
-import com.devhjs.runningtracker.domain.repository.MainRepository
 import com.devhjs.runningtracker.domain.region.CountryProvider
+import com.devhjs.runningtracker.domain.repository.MainRepository
 import com.devhjs.runningtracker.presentation.navigation.Screen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -42,7 +43,9 @@ class RunDetailViewModel @Inject constructor(
                     pathPoints = pathPoints,
                     isLoaded = true,
                     coupangRecommendation = run?.let { r ->
-                        CoupangRecommender.forRun(r.distanceInMeters.toFloat(), countryProvider.currentCountryCode())
+                        CoupangRecommender.forRun(
+                            r.distanceInMeters.toFloat(), countryProvider.currentCountryCode(), ::defaultCoupangLink
+                        )
                     }
                 )
             }

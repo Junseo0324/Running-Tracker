@@ -1,8 +1,7 @@
 package com.devhjs.runningtracker.fake
 
-import com.devhjs.runningtracker.data.local.SerializableLatLng
-import com.devhjs.runningtracker.data.local.TempRunState
 import com.devhjs.runningtracker.domain.datasource.TempRunDataSource
+import com.devhjs.runningtracker.domain.model.RunCheckpoint
 
 /**
  * 파일 IO 없이 인메모리로 동작하는 [TempRunDataSource] Fake 구현체.
@@ -12,22 +11,19 @@ import com.devhjs.runningtracker.domain.datasource.TempRunDataSource
 class FakeTempRunDataSource : TempRunDataSource {
 
     /** 테스트에서 미리 주입하거나, persistState 결과를 확인할 때 사용 */
-    var savedState: TempRunState? = null
+    var savedState: RunCheckpoint? = null
 
     var persistCallCount: Int = 0
         private set
     var clearCallCount: Int = 0
         private set
 
-    override suspend fun persistState(
-        timeInMillis: Long,
-        pathPoints: List<List<SerializableLatLng>>
-    ) {
+    override suspend fun persistState(checkpoint: RunCheckpoint) {
         persistCallCount++
-        savedState = TempRunState(timeInMillis = timeInMillis, pathPoints = pathPoints)
+        savedState = checkpoint
     }
 
-    override suspend fun restoreState(): TempRunState? = savedState
+    override suspend fun restoreState(): RunCheckpoint? = savedState
 
     override suspend fun clearData() {
         clearCallCount++

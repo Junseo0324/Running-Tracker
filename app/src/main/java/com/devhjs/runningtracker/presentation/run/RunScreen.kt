@@ -1,6 +1,5 @@
 package com.devhjs.runningtracker.presentation.run
 
-
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -38,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,6 +60,7 @@ import com.devhjs.runningtracker.presentation.designsystem.RunningGreen
 import com.devhjs.runningtracker.presentation.designsystem.TextWhite
 import com.devhjs.runningtracker.presentation.util.formatDistanceKm
 import com.devhjs.runningtracker.presentation.util.ltrIsolate
+import com.devhjs.runningtracker.presentation.util.toMapSegments
 import com.google.maps.android.compose.CameraPositionState
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
@@ -75,6 +76,7 @@ fun RunScreen(
     cameraPositionState: CameraPositionState = rememberCameraPositionState()
 ) {
     val context = LocalContext.current
+    val mapSegments = remember(state.pathPoints) { state.pathPoints.toMapSegments() }
     val hasLocationPermission = LocationUtils.hasLocationPermissions(context)
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -88,7 +90,7 @@ fun RunScreen(
                 myLocationButtonEnabled = false
             )
         ) {
-            state.pathPoints.forEach { polyline ->
+            mapSegments.forEach { polyline ->
                 Polyline(
                     points = polyline,
                     color = Color(POLYLINE_COLOR),
@@ -291,13 +293,11 @@ fun RunScreen(
     }
 }
 
-
 @Preview(showBackground = true)
 @Composable
 private fun RunScreenPreview() {
     RunScreen()
 }
-
 
 @Preview(showBackground = true)
 @Composable
@@ -306,7 +306,6 @@ private fun RunScreenPreviewGpsEnabled() {
         state = RunState(isGpsEnabled = false)
     )
 }
-
 
 @Preview(showBackground = true)
 @Composable
@@ -318,7 +317,6 @@ private fun RunScreenPreviewIsPaused() {
         )
     )
 }
-
 
 @Preview(showBackground = true)
 @Composable

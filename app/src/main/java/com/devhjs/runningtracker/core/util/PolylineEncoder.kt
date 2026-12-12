@@ -1,6 +1,7 @@
 package com.devhjs.runningtracker.core.util
 
-import com.google.android.gms.maps.model.LatLng
+import com.devhjs.runningtracker.domain.model.RunPath
+import com.devhjs.runningtracker.domain.model.RunPoint
 import kotlin.math.roundToLong
 
 /**
@@ -16,13 +17,13 @@ object PolylineEncoder {
     private const val SEGMENT_SEPARATOR = " "
 
     /** 일시정지로 끊긴 여러 구간을 하나의 문자열로 만든다. 빈 구간은 버린다. */
-    fun encodePath(path: List<List<LatLng>>): String =
+    fun encodePath(path: RunPath): String =
         path.filter { it.isNotEmpty() }.joinToString(SEGMENT_SEPARATOR) { encode(it) }
 
-    fun decodePath(encoded: String): List<List<LatLng>> =
+    fun decodePath(encoded: String): RunPath =
         encoded.split(SEGMENT_SEPARATOR).filter { it.isNotEmpty() }.map { decode(it) }
 
-    fun encode(points: List<LatLng>): String {
+    fun encode(points: List<RunPoint>): String {
         val result = StringBuilder()
         var prevLat = 0L
         var prevLng = 0L
@@ -37,8 +38,8 @@ object PolylineEncoder {
         return result.toString()
     }
 
-    fun decode(encoded: String): List<LatLng> {
-        val points = mutableListOf<LatLng>()
+    fun decode(encoded: String): List<RunPoint> {
+        val points = mutableListOf<RunPoint>()
         var index = 0
         var lat = 0L
         var lng = 0L
@@ -48,7 +49,7 @@ object PolylineEncoder {
             index = afterLng
             lat += dLat
             lng += dLng
-            points.add(LatLng(lat / 1e5, lng / 1e5))
+            points.add(RunPoint(lat / 1e5, lng / 1e5))
         }
         return points
     }
