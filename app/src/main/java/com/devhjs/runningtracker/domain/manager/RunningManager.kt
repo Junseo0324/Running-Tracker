@@ -12,6 +12,7 @@ interface RunningManager {
     suspend fun startResumeRun()
     /** 마지막 표시 틱 이후의 시간까지 일시정지 상태와 함께 반영한다. */
     suspend fun pauseRun(elapsedMillis: Long? = null)
+    suspend fun finishRun(elapsedMillis: Long)
     suspend fun stopRun()
     suspend fun addLocation(location: RunPoint?)
     suspend fun updateDuration(timeInMillis: Long)

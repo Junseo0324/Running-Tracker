@@ -7,6 +7,7 @@ import com.google.android.gms.maps.model.LatLng
 @Immutable
 data class RunState(
     val isTracking: Boolean = false,
+    val canFinish: Boolean = false,
     val pathPoints: RunPath = emptyList(),
     val curTimeInMillis: Long = 0L,
     val isLocked: Boolean = false,

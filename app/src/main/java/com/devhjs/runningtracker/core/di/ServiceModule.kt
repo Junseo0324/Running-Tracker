@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import com.devhjs.runningtracker.R
 import com.devhjs.runningtracker.core.Constants.NOTIFICATION_CHANNEL_ID
+import com.devhjs.runningtracker.domain.location.LocationClient
+import com.devhjs.runningtracker.domain.manager.RunningManager
 import com.devhjs.runningtracker.domain.tracking.MonotonicClock
+import com.devhjs.runningtracker.domain.tracking.RunSessionController
 import com.devhjs.runningtracker.domain.tracking.RunTimer
 import dagger.Module
 import dagger.Provides
@@ -17,9 +20,14 @@ import dagger.hilt.android.scopes.ServiceScoped
 @InstallIn(ServiceComponent::class)
 object ServiceModule {
 
-    @ServiceScoped
     @Provides
-    fun provideRunTimer(clock: MonotonicClock) = RunTimer(clock)
+    fun provideControllerFactory(
+        manager: RunningManager,
+        locations: LocationClient,
+        clock: MonotonicClock
+    ) = RunSessionController.Factory { scope, notify ->
+        RunSessionController(manager, locations, RunTimer(clock), scope, notify)
+    }
 
     @ServiceScoped
     @Provides

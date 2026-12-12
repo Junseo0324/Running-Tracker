@@ -10,5 +10,6 @@ data class RunSessionState(
     val pathPoints: RunPath = emptyList()
 ) {
     val isTracking: Boolean get() = status == RunStatus.RUNNING
+    val canFinish: Boolean get() = status == RunStatus.PAUSED || status == RunStatus.FINISHED
     val durationInMillis: Long get() = stats.durationInMillis
 }

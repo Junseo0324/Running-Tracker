@@ -255,6 +255,7 @@ fun RunScreen(
                         }
 
                         Button(
+                            enabled = state.canFinish,
                             onClick = { onAction(RunAction.OnFinish) },
                              modifier = Modifier
                                  .weight(1f)

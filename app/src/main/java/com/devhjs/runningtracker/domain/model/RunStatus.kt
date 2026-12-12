@@ -4,5 +4,6 @@ enum class RunStatus {
     IDLE,
     RESTORING,
     RUNNING,
-    PAUSED
+    PAUSED,
+    FINISHED
 }

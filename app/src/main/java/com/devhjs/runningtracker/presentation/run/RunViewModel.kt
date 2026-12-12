@@ -33,6 +33,7 @@ class RunViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         isTracking = session.isTracking,
+                        canFinish = session.canFinish,
                         isGpsEnabled = session.isGpsEnabled,
                         pathPoints = session.pathPoints,
                         currentLocation = session.pathPoints.lastOrNull()?.lastOrNull()?.toLatLng(),
@@ -62,8 +63,9 @@ class RunViewModel @Inject constructor(
                 }
             }
             RunAction.OnFinish -> {
+                if (!runningManager.sessionState.value.canFinish) return
                 viewModelScope.launch {
-                    _event.emit(RunEvent.ServiceAction(Constants.ACTION_PAUSE_SERVICE))
+                    _event.emit(RunEvent.ServiceAction(Constants.ACTION_FINISH_SERVICE))
                     _event.emit(RunEvent.Navigate(Screen.ResultScreen.route))
                 }
             }

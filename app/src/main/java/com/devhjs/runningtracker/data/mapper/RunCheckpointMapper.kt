@@ -45,7 +45,7 @@ private fun TempRunState.validated() = apply {
         1 -> require(sessionId == null && status == null && startedAt == null && distanceInMeters == null)
         2 -> {
             require(!sessionId.isNullOrBlank())
-            require(status == RunStatus.RUNNING.name || status == RunStatus.PAUSED.name)
+            require(status in listOf(RunStatus.RUNNING.name, RunStatus.PAUSED.name, RunStatus.FINISHED.name))
             require(distanceInMeters != null && distanceInMeters.isFinite() && distanceInMeters >= 0f)
         }
         else -> throw IllegalArgumentException("Unsupported checkpoint version")

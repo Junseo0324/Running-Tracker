@@ -51,7 +51,7 @@ class RunCheckpointRepositoryTest {
 
     @Test
     fun roundTripPreservesMetadataAndAlwaysRestoresPaused() = runTest {
-        for (status in listOf(RunStatus.RUNNING, RunStatus.PAUSED)) {
+        for (status in listOf(RunStatus.RUNNING, RunStatus.PAUSED, RunStatus.FINISHED)) {
             val saved = checkpoint.copy(status = status)
             storage.persistState(saved)
             assertEquals(saved, storage.restoreState())

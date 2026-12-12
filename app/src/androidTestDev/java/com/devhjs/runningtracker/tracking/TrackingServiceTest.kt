@@ -6,6 +6,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import com.devhjs.runningtracker.core.Constants.ACTION_FINISH_SERVICE
 import com.devhjs.runningtracker.core.Constants.ACTION_PAUSE_SERVICE
 import com.devhjs.runningtracker.core.Constants.ACTION_START_OR_RESUME_SERVICE
 import com.devhjs.runningtracker.core.Constants.ACTION_STOP_SERVICE
@@ -112,6 +113,14 @@ class TrackingServiceTest {
                         assertTrue(checkpoint.timeInMillis >= 5_000L)
                         assertEquals(2, checkpoint.pathPoints.size)
                         assertEquals(paused.pathPoints.single().size, checkpoint.pathPoints.first().size)
+
+                        send(ACTION_PAUSE_SERVICE)
+                        val finalPause = session.first { it.status == RunStatus.PAUSED }
+                        send(ACTION_FINISH_SERVICE)
+                        val finished = session.first { it.status == RunStatus.FINISHED }
+                        assertEquals(finalPause.copy(status = RunStatus.FINISHED), finished)
+                        while (storage.restoreState()?.status != RunStatus.FINISHED) delay(50)
+                        assertEquals(finished.sessionId, storage.restoreState()?.sessionId)
                     }
                 } finally {
                     send(ACTION_STOP_SERVICE)

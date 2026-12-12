@@ -27,7 +27,7 @@ class RunningManagerImpl @Inject constructor(
         repository.update { state ->
             when (state.status) {
                 RunStatus.RUNNING, RunStatus.RESTORING -> state
-                RunStatus.IDLE, RunStatus.PAUSED -> state.copy(
+                RunStatus.IDLE, RunStatus.PAUSED, RunStatus.FINISHED -> state.copy(
                     sessionId = state.sessionId ?: newId,
                     startedAt = if (state.sessionId == null) now else state.startedAt,
                     status = RunStatus.RUNNING,
@@ -37,12 +37,17 @@ class RunningManagerImpl @Inject constructor(
         }
     }
 
-    override suspend fun pauseRun(elapsedMillis: Long?) {
+    override suspend fun pauseRun(elapsedMillis: Long?) = halt(RunStatus.PAUSED, elapsedMillis)
+
+    override suspend fun finishRun(elapsedMillis: Long) = halt(RunStatus.FINISHED, elapsedMillis)
+
+    private fun halt(target: RunStatus, elapsedMillis: Long?) {
         repository.update { state ->
-            if (!state.isTracking) return@update state
+            val finishingPaused = target == RunStatus.FINISHED && state.status == RunStatus.PAUSED
+            if (!state.isTracking && !finishingPaused) return@update state
             val duration = maxOf(state.durationInMillis, elapsedMillis ?: 0L)
             state.copy(
-                status = RunStatus.PAUSED,
+                status = target,
                 stats = state.stats.copy(durationInMillis = duration)
             )
         }

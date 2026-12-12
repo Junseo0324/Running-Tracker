@@ -21,7 +21,7 @@ class RunCheckpointRepositoryImpl @Inject constructor(
         // 대기 중에 일시정지, 종료 또는 새 운동이 시작될 수 있다.
         val state = sessions.sessionState.value
         if (state.sessionId != sessionId) return@withLock
-        if (state.status != RunStatus.RUNNING && state.status != RunStatus.PAUSED) return@withLock
+        if (state.status == RunStatus.IDLE || state.status == RunStatus.RESTORING) return@withLock
         storage.persistState(
             RunCheckpoint(
                 timeInMillis = state.durationInMillis,

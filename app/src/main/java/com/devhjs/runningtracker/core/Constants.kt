@@ -12,6 +12,7 @@ object Constants {
     const val ACTION_START_OR_RESUME_SERVICE = "ACTION_START_OR_RESUME_SERVICE"
     // 포그라운드 서비스를 일시 정지(Pause)하기 위한 인텐트 액션입니다.
     const val ACTION_PAUSE_SERVICE = "ACTION_PAUSE_SERVICE"
+    const val ACTION_FINISH_SERVICE = "ACTION_FINISH_SERVICE"
     // 포그라운드 서비스를 완전히 중지(Stop)하기 위한 인텐트 액션입니다.
     const val ACTION_STOP_SERVICE = "ACTION_STOP_SERVICE"
     // 알림 클릭 시 트래킹 화면으로 이동하기 위해 사용되는 인텐트 액션입니다.
