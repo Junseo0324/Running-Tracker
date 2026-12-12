@@ -3,11 +3,11 @@ package com.devhjs.runningtracker.presentation.run
 import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
 import com.devhjs.runningtracker.core.Constants
-import com.devhjs.runningtracker.data.manager.RunningManagerImpl
 import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
 import com.devhjs.runningtracker.domain.tracking.RunCalculator
 import com.devhjs.runningtracker.fake.FakeGpsStatusClient
 import com.devhjs.runningtracker.fake.FakeTempRunDataSource
+import com.devhjs.runningtracker.fake.testRunningManager
 import com.devhjs.runningtracker.presentation.navigation.Screen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,7 +24,7 @@ class RunViewModelTest {
     @Test
     fun `시작 일시정지 재개 후 종료하면 측정을 멈추고 결과로 이동한다`() = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
-        val manager = RunningManagerImpl(
+        val manager = testRunningManager(
             RunSessionRepositoryImpl(FakeGpsStatusClient(), backgroundScope),
             FakeTempRunDataSource(),
             calculator = RunCalculator { _, _ -> 10f }

@@ -33,4 +33,8 @@
     <string name="cd_run_path">مسار الجري</string>
     <string name="cd_lock">قفل</string>
     <string name="cd_pause">إيقاف مؤقت</string>
+    <string name="checkpoint_restored">تمت استعادة الجري السابق. اضغط على استئناف للمتابعة.</string>
+    <string name="checkpoint_restore_error">تعذرت استعادة الجري السابق. حاول مرة أخرى.</string>
+    <string name="checkpoint_save_error">تعذر الحفظ المؤقت. يستمر التتبع.</string>
+    <string name="checkpoint_clear_error">تعذر حذف النسخة المؤقتة. قد يظهر هذا الجري مرة أخرى.</string>
 </resources>

@@ -33,4 +33,8 @@
     <string name="cd_run_path">दौड़ का रास्ता</string>
     <string name="cd_lock">लॉक</string>
     <string name="cd_pause">रोकें</string>
+    <string name="checkpoint_restored">पिछली दौड़ बहाल हो गई है। जारी रखने के लिए फिर शुरू करें पर टैप करें।</string>
+    <string name="checkpoint_restore_error">पिछली दौड़ बहाल नहीं हो सकी। फिर कोशिश करें।</string>
+    <string name="checkpoint_save_error">बैकअप नहीं बन सका। ट्रैकिंग जारी है।</string>
+    <string name="checkpoint_clear_error">बैकअप हटाया नहीं जा सका। यह दौड़ फिर दिखाई दे सकती है।</string>
 </resources>

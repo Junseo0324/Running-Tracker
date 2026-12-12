@@ -7,6 +7,7 @@ import com.devhjs.runningtracker.domain.model.RunCheckpoint
 import com.devhjs.runningtracker.domain.model.RunPoint
 import com.devhjs.runningtracker.domain.tracking.RunCalculator
 import com.devhjs.runningtracker.fake.FakeGpsStatusClient
+import com.devhjs.runningtracker.fake.testRunningManager
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -25,12 +26,11 @@ class LegacyRunCheckpointTest {
     fun `1_6_0 임시 파일에서 시간과 구간 순서를 복구하고 자동으로 재개하지 않는다`() = runTest {
         // 현재 직렬화 코드로 생성하지 않아야 이후 포맷 변경 시 하위 호환성도 검증할 수 있다.
         val sample = checkNotNull(javaClass.getResource("/fixtures/temp_run_state_1_6_0.json"))
-        val file = folder.newFile("temp_run_state.json").apply { writeText(sample.readText()) }
+        folder.newFile("temp_run_state.json").apply { writeText(sample.readText()) }
         val context = mockk<Context> {
             every { filesDir } returns folder.root
-            every { openFileInput(file.name) } answers { file.inputStream() }
         }
-        val manager = RunningManagerImpl(
+        val manager = testRunningManager(
             RunSessionRepositoryImpl(FakeGpsStatusClient(), backgroundScope),
             TempRunDataSourceImpl(context),
             calculator = RunCalculator { _, _ -> 10f }
@@ -54,7 +54,7 @@ class LegacyRunCheckpointTest {
     fun `새 GPS 메타데이터가 있어도 1_6_0 JSON 구조로 저장한다`() = runTest {
         val file = folder.newFile("temp_run_state.json")
         val context = mockk<Context> {
-            every { openFileOutput(file.name, Context.MODE_PRIVATE) } answers { file.outputStream() }
+            every { filesDir } returns folder.root
         }
         val checkpoint = RunCheckpoint(
             timeInMillis = 90_500L,

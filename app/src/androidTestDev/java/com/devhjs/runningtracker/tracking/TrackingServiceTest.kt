@@ -11,6 +11,7 @@ import com.devhjs.runningtracker.core.Constants.ACTION_START_OR_RESUME_SERVICE
 import com.devhjs.runningtracker.core.Constants.ACTION_STOP_SERVICE
 import com.devhjs.runningtracker.data.datasource.TempRunDataSourceImpl
 import com.devhjs.runningtracker.debug.DemoDataReceiver
+import com.devhjs.runningtracker.domain.model.RunCheckpoint
 import com.devhjs.runningtracker.domain.model.RunStatus
 import com.devhjs.runningtracker.presentation.MainActivity
 import com.devhjs.runningtracker.service.TrackingService
@@ -32,7 +33,12 @@ import org.junit.runner.RunWith
 @SdkSuppress(minSdkVersion = 28)
 class TrackingServiceTest {
     @Test
-    fun pauseAndResume_keepElapsedTimeAndStartANewSegment() {
+    fun pauseAndResume_keepElapsedTimeAndStartANewSegment() = exerciseService(false)
+
+    @Test
+    fun interruptedRun_waitsForExplicitResume() = exerciseService(true)
+
+    private fun exerciseService(restore: Boolean) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val manager = EntryPointAccessors.fromApplication(
@@ -53,14 +59,36 @@ class TrackingServiceTest {
             runBlocking {
                 try {
                     withTimeout(15_000) {
+                        val storage = TempRunDataSourceImpl(context)
+                        if (restore) {
+                            storage.persistState(
+                                RunCheckpoint(
+                                    7_123L, listOf(emptyList()), "previous", 123L, RunStatus.RUNNING, 0f
+                                )
+                            )
+                            send(ACTION_START_OR_RESUME_SERVICE)
+                            val restored = session.first { it.status == RunStatus.PAUSED }
+                            assertEquals("previous", restored.sessionId)
+                            assertEquals(7_123L, restored.durationInMillis)
+                            assertNull(withTimeoutOrNull(500) { session.first { it.isTracking } })
+                            send(ACTION_START_OR_RESUME_SERVICE)
+                            val resumed = session.first { it.isTracking && it.durationInMillis > 7_123L }
+                            assertEquals("previous", resumed.sessionId)
+                            assertEquals(2, resumed.pathPoints.size)
+                            return@withTimeout
+                        }
                         send(ACTION_START_OR_RESUME_SERVICE)
                         val running = session.first {
                             it.isTracking && (it.pathPoints.firstOrNull()?.size ?: 0) >= 2 &&
                                 it.durationInMillis >= 1_000L
                         }
 
+                        while (storage.restoreState() == null) delay(50)
+                        assertEquals(running.sessionId, storage.restoreState()?.sessionId)
                         send(ACTION_PAUSE_SERVICE)
                         val paused = session.first { it.status == RunStatus.PAUSED }
+                        while (storage.restoreState()?.status != RunStatus.PAUSED) delay(50)
+                        assertEquals(paused.durationInMillis, storage.restoreState()?.timeInMillis)
                         assertTrue(paused.durationInMillis >= running.durationInMillis)
                         assertNull(withTimeoutOrNull(300) {
                             session.first { it.durationInMillis != paused.durationInMillis }
@@ -76,9 +104,8 @@ class TrackingServiceTest {
                         session.first { it.durationInMillis > paused.durationInMillis }
                         // 재개한 타이머도 누적 운동 시간 기준으로 체크포인트를 기록해야 한다.
                         session.first { it.durationInMillis >= 5_000L }
-                        val storage = TempRunDataSourceImpl(context)
                         var checkpoint = storage.restoreState()
-                        while (checkpoint == null) {
+                        while (checkpoint == null || checkpoint.timeInMillis < 5_000L) {
                             delay(50)
                             checkpoint = storage.restoreState()
                         }
@@ -93,6 +120,7 @@ class TrackingServiceTest {
                         assertTrue(stopped.pathPoints.isEmpty())
                         assertEquals(0L, stopped.durationInMillis)
                         assertNull(stopped.sessionId)
+                        while (context.getFileStreamPath("temp_run_state.json").exists()) delay(50)
                     }
                 }
             }

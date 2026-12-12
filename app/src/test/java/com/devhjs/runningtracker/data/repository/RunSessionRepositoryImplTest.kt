@@ -1,7 +1,6 @@
 package com.devhjs.runningtracker.data.repository
 
 import app.cash.turbine.test
-import com.devhjs.runningtracker.data.manager.RunningManagerImpl
 import com.devhjs.runningtracker.domain.datasource.TempRunDataSource
 import com.devhjs.runningtracker.domain.model.RunCheckpoint
 import com.devhjs.runningtracker.domain.model.RunPoint
@@ -11,6 +10,7 @@ import com.devhjs.runningtracker.domain.model.RunStatus
 import com.devhjs.runningtracker.domain.tracking.RunCalculator
 import com.devhjs.runningtracker.fake.FakeGpsStatusClient
 import com.devhjs.runningtracker.fake.FakeTempRunDataSource
+import com.devhjs.runningtracker.fake.testRunningManager
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -29,7 +29,7 @@ class RunSessionRepositoryImplTest {
     @Test
     fun `시작과 구간 생성은 하나의 상태로 발행하고 중복 시작은 무시한다`() = runTest {
         val repository = RunSessionRepositoryImpl(FakeGpsStatusClient(), backgroundScope)
-        val manager = RunningManagerImpl(repository, FakeTempRunDataSource(), calculator)
+        val manager = testRunningManager(repository, FakeTempRunDataSource(), calculator)
         assertSame(repository.sessionState, manager.sessionState)
         repository.sessionState.test {
             assertEquals(RunSessionState(), awaitItem())
@@ -55,7 +55,7 @@ class RunSessionRepositoryImplTest {
     @Test
     fun `마지막 초 미만의 시간까지 일시정지 상태와 함께 발행한다`() = runTest {
         val repository = RunSessionRepositoryImpl(FakeGpsStatusClient(), backgroundScope)
-        val manager = RunningManagerImpl(repository, FakeTempRunDataSource(), calculator)
+        val manager = testRunningManager(repository, FakeTempRunDataSource(), calculator)
         manager.startResumeRun()
         manager.updateDuration(1_000L)
         manager.sessionState.test {
@@ -75,7 +75,7 @@ class RunSessionRepositoryImplTest {
     @Test
     fun `일시정지 후 늦게 도착한 좌표와 시간은 반영하지 않는다`() = runTest {
         val repository = RunSessionRepositoryImpl(FakeGpsStatusClient(), backgroundScope)
-        val manager = RunningManagerImpl(repository, FakeTempRunDataSource(), calculator)
+        val manager = testRunningManager(repository, FakeTempRunDataSource(), calculator)
         manager.startResumeRun()
         manager.updateDuration(3_000L)
         manager.addLocation(RunPoint(37.5, 127.0))
@@ -90,7 +90,7 @@ class RunSessionRepositoryImplTest {
     fun `GPS 변경은 운동을 유지하고 종료는 GPS 상태만 남긴다`() = runTest {
         val gps = FakeGpsStatusClient()
         val repository = RunSessionRepositoryImpl(gps, backgroundScope)
-        val manager = RunningManagerImpl(repository, FakeTempRunDataSource(), calculator)
+        val manager = testRunningManager(repository, FakeTempRunDataSource(), calculator)
         manager.startResumeRun()
         manager.updateDuration(5_000L)
         val running = manager.sessionState.value
@@ -105,7 +105,7 @@ class RunSessionRepositoryImplTest {
     @Test
     fun `복구할 파일이 없으면 대기 상태로 돌아간다`() = runTest {
         val repository = RunSessionRepositoryImpl(FakeGpsStatusClient(), backgroundScope)
-        val manager = RunningManagerImpl(repository, FakeTempRunDataSource(), calculator)
+        val manager = testRunningManager(repository, FakeTempRunDataSource(), calculator)
         manager.restoreState()
         assertEquals(RunSessionState(), manager.sessionState.value)
     }
@@ -115,7 +115,7 @@ class RunSessionRepositoryImplTest {
         val repository = RunSessionRepositoryImpl(FakeGpsStatusClient(), backgroundScope)
         val path = listOf(listOf(RunPoint(37.5, 127.0)))
         val storage = FakeTempRunDataSource().apply { savedState = RunCheckpoint(9_000L, path) }
-        val manager = RunningManagerImpl(repository, storage, calculator)
+        val manager = testRunningManager(repository, storage, calculator)
         manager.sessionState.test {
             assertEquals(RunStatus.IDLE, awaitItem().status)
             manager.restoreState()
@@ -135,14 +135,16 @@ class RunSessionRepositoryImplTest {
         val storage = object : TempRunDataSource by FakeTempRunDataSource() {
             override suspend fun restoreState() = pending.await()
         }
-        val manager = RunningManagerImpl(repository, storage, calculator)
+        val manager = testRunningManager(repository, storage, calculator)
         val restoring = launch { manager.restoreState() }
         manager.sessionState.first { it.status == RunStatus.RESTORING }
-        manager.stopRun()
+        val stopping = launch { manager.stopRun() }
+        manager.sessionState.first { it.status == RunStatus.IDLE }
         manager.startResumeRun()
         val running = manager.sessionState.value
         pending.complete(RunCheckpoint(90_000L, listOf(listOf(RunPoint(37.5, 127.0)))))
         restoring.join()
+        stopping.join()
         assertEquals(running, manager.sessionState.value)
     }
 

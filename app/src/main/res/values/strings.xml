@@ -36,4 +36,8 @@
     <string name="cd_run_path">Run path</string>
     <string name="cd_lock">Lock</string>
     <string name="cd_pause">Pause</string>
+    <string name="checkpoint_restored">Previous run restored. Tap Resume to continue.</string>
+    <string name="checkpoint_restore_error">Could not restore the previous run. Try again.</string>
+    <string name="checkpoint_save_error">Could not back up this run. Tracking continues.</string>
+    <string name="checkpoint_clear_error">Could not remove the backup. This run may appear again.</string>
 </resources>

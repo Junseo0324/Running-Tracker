@@ -9,5 +9,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class TempRunState(
     val timeInMillis: Long,
-    val pathPoints: List<List<SerializableLatLng>>
+    val pathPoints: List<List<SerializableLatLng>>,
+    val version: Int = 1,
+    val sessionId: String? = null,
+    val startedAt: Long? = null,
+    val status: String? = null,
+    val distanceInMeters: Float? = null
 )

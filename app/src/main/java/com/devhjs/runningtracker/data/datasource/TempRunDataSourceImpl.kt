@@ -11,8 +11,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import timber.log.Timber
 import java.io.File
+import java.io.IOException
+import java.io.OutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -20,52 +21,55 @@ import javax.inject.Singleton
 class TempRunDataSourceImpl @Inject constructor(
     @ApplicationContext private val context: Context
 ) : TempRunDataSource {
+    private val file get() = File(context.filesDir, "temp_run_state.json")
 
-    /**
-     * 러닝 중 5초마다 호출된다. JSON 직렬화와 파일 쓰기를 호출자의 스레드에서 하면
-     * 메인 스레드를 붙잡게 되므로(TrackingService 는 lifecycleScope = Main 에서 호출한다)
-     * 반드시 IO 디스패처로 넘긴다.
-     */
     override suspend fun persistState(checkpoint: RunCheckpoint) = withContext(Dispatchers.IO) {
-        try {
-            val jsonString = json.encodeToString(checkpoint.toTempRunState())
-            context.openFileOutput(TEMP_RUN_FILE, Context.MODE_PRIVATE).use {
-                it.write(jsonString.toByteArray())
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "임시 러닝 상태 저장 실패")
-        }
+        val bytes = Json.encodeToString(checkpoint.toTempRunState()).toByteArray()
+        file.writeAtomically { it.write(bytes) }
     }
 
     override suspend fun restoreState(): RunCheckpoint? = withContext(Dispatchers.IO) {
+        val source = file
+        if (!source.exists()) return@withContext null
+        val contents = source.readText()
         try {
-            val file = File(context.filesDir, TEMP_RUN_FILE)
-            if (file.exists()) {
-                val jsonString =
-                    context.openFileInput(TEMP_RUN_FILE).bufferedReader().use { it.readText() }
-                json.decodeFromString<TempRunState>(jsonString).toDomain()
-            } else {
-                null
+            Json.decodeFromString<TempRunState>(contents).toDomain()
+        } catch (invalid: IllegalArgumentException) {
+            // 손상된 파일이나 미래 버전 파일을 새 운동으로 덮어쓰지 않는다.
+            val backup = File.createTempFile("unreadable_run_", ".json", context.noBackupFilesDir)
+            if (!source.renameTo(backup)) {
+                backup.delete()
+                throw IOException("Cannot preserve unreadable checkpoint")
             }
-        } catch (e: Exception) {
-            Timber.e(e, "임시 러닝 상태 복구 실패")
-            null
+            // 직렬화 예외 메시지에 포함될 수 있는 위치 정보는 로그에 남기지 않는다.
+            throw IOException("Unreadable checkpoint preserved")
         }
     }
 
     override suspend fun clearData() = withContext(Dispatchers.IO) {
-        try {
-            context.deleteFile(TEMP_RUN_FILE)
-            Unit
-        } catch (e: Exception) {
-            Timber.e(e, "임시 러닝 상태 삭제 실패")
-        }
+        val target = file
+        target.pending.deleteIfPresent()
+        target.deleteIfPresent()
     }
+}
 
-    companion object {
-        private const val TEMP_RUN_FILE = "temp_run_state.json"
+private val File.pending get() = File(parentFile, "$name.new")
 
-        // 호출마다 새로 만들 필요가 없다.
-        private val json = Json
+private fun File.deleteIfPresent() {
+    if (exists() && !delete()) throw IOException("Cannot delete checkpoint")
+}
+
+// 같은 디렉터리에서 동기화가 끝난 파일만 rename으로 교체한다.
+// 프로세스가 중간에 종료돼도 읽을 때는 .new 파일을 무시한다.
+internal fun File.writeAtomically(write: (OutputStream) -> Unit) {
+    val staging = pending
+    try {
+        staging.outputStream().use {
+            write(it)
+            it.fd.sync()
+        }
+        if (!staging.renameTo(this)) throw IOException("Cannot replace checkpoint")
+    } finally {
+        staging.delete()
     }
 }

@@ -9,5 +9,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class SerializableLatLng(
     val lat: Double,
-    val lng: Double
+    val lng: Double,
+    val timestampMillis: Long? = null,
+    val accuracyMeters: Float? = null
 )

@@ -12,9 +12,11 @@ import com.devhjs.runningtracker.data.location.MockGpsStatusClient
 import com.devhjs.runningtracker.data.location.MockLocationClient
 import com.devhjs.runningtracker.data.manager.RunningManagerImpl
 import com.devhjs.runningtracker.data.repository.MainRepositoryImpl
+import com.devhjs.runningtracker.data.repository.RunCheckpointRepositoryImpl
 import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
 import com.devhjs.runningtracker.domain.region.CountryProvider
 import com.devhjs.runningtracker.domain.tracking.RunCalculator
+import com.devhjs.runningtracker.domain.usecase.RestoreRunSessionUseCase
 import com.devhjs.runningtracker.presentation.navigation.Screen
 import com.devhjs.runningtracker.presentation.result.ResultAction
 import com.devhjs.runningtracker.presentation.result.ResultEvent
@@ -45,10 +47,11 @@ class RunSessionRegressionTest {
         val db = Room.inMemoryDatabaseBuilder(context, RunningDatabase::class.java).build()
         val repository = MainRepositoryImpl(db.getRunDao())
         val gpsScope = CoroutineScope(Dispatchers.Default)
+        val sessions = RunSessionRepositoryImpl(MockGpsStatusClient(), gpsScope)
+        val checkpoints = RunCheckpointRepositoryImpl(sessions, TempRunDataSourceImpl(context))
+        val calculator = RunCalculator(MapUtils::distanceBetween)
         val manager = RunningManagerImpl(
-            RunSessionRepositoryImpl(MockGpsStatusClient(), gpsScope),
-            TempRunDataSourceImpl(context),
-            RunCalculator(MapUtils::distanceBetween)
+            sessions, checkpoints, calculator, RestoreRunSessionUseCase(sessions, checkpoints, calculator)
         )
         val country = object : CountryProvider {
             override fun currentCountryCode() = "US"

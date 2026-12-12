@@ -33,4 +33,8 @@
     <string name="cd_run_path">ランニングルート</string>
     <string name="cd_lock">ロック</string>
     <string name="cd_pause">一時停止</string>
+    <string name="checkpoint_restored">前のランを復元しました。続けるには再開をタップしてください。</string>
+    <string name="checkpoint_restore_error">前のランを復元できませんでした。もう一度お試しください。</string>
+    <string name="checkpoint_save_error">一時保存できませんでした。計測は続きます。</string>
+    <string name="checkpoint_clear_error">一時記録を削除できなかったため、このランが再び表示される場合があります。</string>
 </resources>

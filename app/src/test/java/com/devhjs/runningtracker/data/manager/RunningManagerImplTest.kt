@@ -7,6 +7,7 @@ import com.devhjs.runningtracker.domain.model.RunPoint
 import com.devhjs.runningtracker.domain.tracking.RunCalculator
 import com.devhjs.runningtracker.fake.FakeGpsStatusClient
 import com.devhjs.runningtracker.fake.FakeTempRunDataSource
+import com.devhjs.runningtracker.fake.testRunningManager
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -36,7 +37,7 @@ class RunningManagerImplTest {
      * 저장소가 GPS 상태를 계속 수집하므로,
      * runTest 가 끝날 때 자동 취소되는 backgroundScope 를 외부 스코프로 넘긴다.
      */
-    private fun TestScope.createManager() = RunningManagerImpl(
+    private fun TestScope.createManager() = testRunningManager(
         repository = RunSessionRepositoryImpl(gpsStatusClient, backgroundScope),
         tempRunDataSource = tempRunDataSource,
         calculator = RunCalculator { _, _ -> 10f }

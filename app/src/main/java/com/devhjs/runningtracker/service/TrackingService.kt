@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -23,9 +24,12 @@ import com.devhjs.runningtracker.core.util.LocationUtils
 import com.devhjs.runningtracker.core.util.TimeUtils
 import com.devhjs.runningtracker.domain.location.LocationClient
 import com.devhjs.runningtracker.domain.manager.RunningManager
+import com.devhjs.runningtracker.domain.model.RunStatus
 import com.devhjs.runningtracker.domain.tracking.RunTimer
 import com.devhjs.runningtracker.presentation.MainActivity
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -73,7 +77,14 @@ class TrackingService : LifecycleService() {
         super.onCreate()
         trackingNotificationBuilder = baseNotificationBuilder
         
-        restoreJob = lifecycleScope.launch { runningManager.restoreState() }
+        // 시작 명령에서는 먼저 기존 일시정지 여부를 확인한 뒤 join으로 복구를 시작한다.
+        restoreJob = lifecycleScope.launch(start = CoroutineStart.LAZY) {
+            if (!checkpointOperation(R.string.checkpoint_restore_error) { runningManager.restoreState() }) {
+                restoreFailed = true
+                ServiceCompat.stopForeground(this@TrackingService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+        }
 
         lifecycleScope.launch {
             runningManager.sessionState
@@ -88,9 +99,12 @@ class TrackingService : LifecycleService() {
 
     // 서비스 시작 명령(Intent Action) 처리
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // START_STICKY 재생성 시에는 사용자 명령 없이 복구만 한다.
+        if (intent == null || intent.action == ACTION_PAUSE_SERVICE) restoreJob.start()
         intent?.let {
             when (it.action) {
                 ACTION_START_OR_RESUME_SERVICE -> {
+                    serviceKilled = false
                     if (isFirstRun) {
                         if (startForegroundService()) {
                             isFirstRun = false
@@ -106,7 +120,7 @@ class TrackingService : LifecycleService() {
                 }
                 ACTION_STOP_SERVICE -> {
                     Timber.d("Stopped service")
-                    killService()
+                    killService(startId)
                 }
             }
         }
@@ -114,19 +128,29 @@ class TrackingService : LifecycleService() {
         return START_STICKY // 시스템에 의해 강제 종료 시 서비스 재생성 시도
     }
 
+    private var restoreFailed = false
     private lateinit var restoreJob: Job
     private var timerJob: Job? = null
 
     private fun startTimer() {
         if (timerJob?.isActive == true) return
         timerJob = lifecycleScope.launch {
-            // 파일을 읽는 동안 받은 시작 명령도 복구한 세션의 시간과 경로를 사용한다.
+            val alreadyPaused = runningManager.sessionState.value.status == RunStatus.PAUSED
             restoreJob.join()
+            if (restoreFailed) return@launch
+            // 새 운동을 시작하려던 첫 탭으로 이전 운동까지 자동 재개하지 않는다.
+            val restored = runningManager.sessionState.value
+            if (!alreadyPaused && restored.status == RunStatus.PAUSED) {
+                updateNotificationTime(restored.durationInMillis)
+                Toast.makeText(this@TrackingService, R.string.checkpoint_restored, Toast.LENGTH_LONG).show()
+                return@launch
+            }
             runningManager.startResumeRun()
             val baseline = runningManager.sessionState.value.durationInMillis
             var lastCheckpoint = baseline / CHECKPOINT_INTERVAL_MS
             timer.restore(baseline)
             timer.start()
+            saveCheckpoint()
             timer.ticks().collect { elapsed ->
                 runningManager.updateDuration(elapsed)
                 updateNotificationTime(elapsed)
@@ -134,7 +158,7 @@ class TrackingService : LifecycleService() {
                 val checkpoint = elapsed / CHECKPOINT_INTERVAL_MS
                 if (checkpoint > lastCheckpoint) {
                     lastCheckpoint = checkpoint
-                    lifecycleScope.launch { runningManager.persistState() }
+                    saveCheckpoint()
                 }
             }
         }
@@ -155,19 +179,50 @@ class TrackingService : LifecycleService() {
         timerJob?.cancel()
         timerJob = null
         val elapsed = timer.pause()
-        lifecycleScope.launch { runningManager.pauseRun(elapsed) }
+        lifecycleScope.launch {
+            runningManager.pauseRun(elapsed)
+            saveCheckpoint()
+        }
     }
 
-    private fun killService() {
+    private var saveWarningShown = false
+
+    private fun saveCheckpoint() {
+        lifecycleScope.launch {
+            val saved = checkpointOperation(R.string.checkpoint_save_error, !saveWarningShown) {
+                runningManager.persistState()
+            }
+            saveWarningShown = !saved
+        }
+    }
+
+    private suspend fun checkpointOperation(
+        message: Int,
+        notify: Boolean = true,
+        operation: suspend () -> Unit
+    ): Boolean = try {
+        operation()
+        true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        Timber.e("Checkpoint operation failed: %s", failure.javaClass.simpleName)
+        if (notify) Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        false
+    }
+
+    private fun killService(startId: Int) {
         serviceKilled = true
         isFirstRun = true
         restoreJob.cancel()
         timer.reset()
         timerJob?.cancel()
         timerJob = null
-        lifecycleScope.launch { runningManager.stopRun() }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        lifecycleScope.launch {
+            checkpointOperation(R.string.checkpoint_clear_error) { runningManager.stopRun() }
+            stopSelf(startId)
+        }
     }
 
     private var locationJob: Job? = null
