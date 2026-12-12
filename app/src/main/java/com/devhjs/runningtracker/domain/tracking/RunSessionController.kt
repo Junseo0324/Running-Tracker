@@ -21,12 +21,27 @@ class RunSessionController(
         fun create(scope: CoroutineScope, notify: (Event) -> Unit): RunSessionController
     }
 
-    enum class Event { RESTORED, RESTORE_FAILED, SAVE_FAILED, CLEAR_FAILED, LOCATION_DENIED }
+    enum class Event { RESTORED, RESTORE_FAILED, SAVE_FAILED, CLEAR_FAILED, LOCATION_DENIED, RESULT_CLOSED }
 
     val sessionState = manager.sessionState
     private var trackingJob: Job? = null
     private var saveWarningShown = false
     private var restoreFailed = false
+    private var stopping = false
+
+    init {
+        // 화면이나 알림이 없어도 결과 처리 후에는 서비스를 정리한다.
+        // 명시적인 STOP은 파일 삭제 작업을 기다리는 별도 종료 경로를 사용한다.
+        scope.launch {
+            var hadResult = false
+            sessionState.collect { session ->
+                if (hadResult && session.status == RunStatus.IDLE && !stopping) {
+                    notify(Event.RESULT_CLOSED)
+                }
+                hadResult = session.canFinish
+            }
+        }
+    }
 
     // 시작 명령과 시스템 재생성이 겹쳐도 파일은 한 번만 읽는다.
     private val restoreJob = scope.launch(start = CoroutineStart.LAZY) {
@@ -42,6 +57,7 @@ class RunSessionController(
 
     fun startOrResume() {
         if (trackingJob?.isActive == true) return
+        stopping = false
         val wasPaused = sessionState.value.status == RunStatus.PAUSED
         trackingJob = scope.launch {
             restoreJob.join()
@@ -105,6 +121,7 @@ class RunSessionController(
 
     /** 영구 저장 성공 또는 사용자가 직접 폐기한 경우에만 호출한다. */
     fun stop(): Job {
+        stopping = true
         trackingJob?.cancel()
         trackingJob = null
         restoreJob.cancel()

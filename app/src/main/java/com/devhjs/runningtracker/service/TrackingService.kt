@@ -73,6 +73,11 @@ class TrackingService : LifecycleService() {
 
     private fun onSessionEvent(event: Event) {
         val message = when (event) {
+            Event.RESULT_CLOSED -> {
+                notification.stop()
+                stopSelf()
+                return
+            }
             Event.RESTORED -> R.string.checkpoint_restored
             Event.RESTORE_FAILED -> R.string.checkpoint_restore_error
             Event.SAVE_FAILED -> R.string.checkpoint_save_error

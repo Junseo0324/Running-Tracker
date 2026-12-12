@@ -1,21 +1,27 @@
 package com.devhjs.runningtracker.tracking
 
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.devhjs.runningtracker.core.util.AndroidRunThumbnailRenderer
 import com.devhjs.runningtracker.core.util.MapUtils
-import com.devhjs.runningtracker.data.datasource.TempRunDataSourceImpl
 import com.devhjs.runningtracker.data.local.RunningDatabase
 import com.devhjs.runningtracker.data.location.MockGpsStatusClient
 import com.devhjs.runningtracker.data.location.MockLocationClient
 import com.devhjs.runningtracker.data.manager.RunningManagerImpl
 import com.devhjs.runningtracker.data.repository.MainRepositoryImpl
-import com.devhjs.runningtracker.data.repository.RunCheckpointRepositoryImpl
 import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
+import com.devhjs.runningtracker.domain.model.RunPoint
 import com.devhjs.runningtracker.domain.region.CountryProvider
+import com.devhjs.runningtracker.domain.repository.RunCheckpointRepository
 import com.devhjs.runningtracker.domain.tracking.RunCalculator
+import com.devhjs.runningtracker.domain.usecase.DiscardRunUseCase
 import com.devhjs.runningtracker.domain.usecase.RestoreRunSessionUseCase
+import com.devhjs.runningtracker.domain.usecase.RunResultFinalizer
+import com.devhjs.runningtracker.domain.usecase.SaveRunUseCase
 import com.devhjs.runningtracker.presentation.navigation.Screen
 import com.devhjs.runningtracker.presentation.result.ResultAction
 import com.devhjs.runningtracker.presentation.result.ResultEvent
@@ -41,13 +47,36 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RunSessionRegressionTest {
     @Test
+    fun emptyAndStationaryRunsProduceValidThumbnails() = runBlocking {
+        val renderer = AndroidRunThumbnailRenderer()
+        val point = RunPoint(37.0, 127.0)
+        for (segment in listOf(emptyList(), listOf(point), listOf(point, point))) {
+            val png = renderer.render(listOf(segment))
+            val bitmap = checkNotNull(BitmapFactory.decodeByteArray(png, 0, png.size))
+            try {
+                assertEquals(400, bitmap.width)
+                assertEquals(400, bitmap.height)
+                assertEquals(if (segment.isEmpty()) Color.BLACK else Color.GREEN, bitmap.getPixel(200, 200))
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+
+    @Test
     fun pauseResumeAndSave_preservesSegmentsAndExcludesPausedTravel() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, RunningDatabase::class.java).build()
         val repository = MainRepositoryImpl(db.getRunDao())
         val gpsScope = CoroutineScope(Dispatchers.Default)
         val sessions = RunSessionRepositoryImpl(MockGpsStatusClient(), gpsScope)
-        val checkpoints = RunCheckpointRepositoryImpl(sessions, TempRunDataSourceImpl(context))
+        // 테스트에서 실제 사용자의 임시 기록을 삭제하지 않는다.
+        var clears = 0
+        val checkpoints = object : RunCheckpointRepository {
+            override suspend fun load() = null
+            override suspend fun saveCurrent(sessionId: String) = Unit
+            override suspend fun clear() { clears++ }
+        }
         val calculator = RunCalculator(MapUtils::distanceBetween)
         val manager = RunningManagerImpl(
             sessions, checkpoints, calculator, RestoreRunSessionUseCase(sessions, checkpoints, calculator)
@@ -74,7 +103,13 @@ class RunSessionRegressionTest {
 
             val resultDistance = withContext(Dispatchers.Main.immediate) {
                 val runVm = RunViewModel(manager)
-                val vm = ResultViewModel(repository, manager, country)
+                val finalizer = RunResultFinalizer(sessions, checkpoints)
+                val vm = ResultViewModel(
+                    sessions,
+                    SaveRunUseCase(finalizer, repository, AndroidRunThumbnailRenderer()),
+                    DiscardRunUseCase(finalizer),
+                    country
+                )
                 try {
                     withTimeout(10_000) {
                         val result = vm.state.first { it.timeInMillis == 120_000L && it.pathPoints.size == 2 }
@@ -86,14 +121,11 @@ class RunSessionRegressionTest {
                         // 두 구간은 각각 약 111m. 일시정지 중 이동한 약 11km는 제외한다.
                         assertEquals(222f, result.distanceInMeters, 1f)
                         val events = async(start = CoroutineStart.UNDISPATCHED) {
-                            vm.event.take(2).toList()
+                            vm.event.take(1).toList()
                         }
-                        vm.onAction(ResultAction.OnSaveClick)
+                        repeat(2) { vm.onAction(ResultAction.OnSaveClick) }
                         assertEquals(
-                            listOf(
-                                ResultEvent.StopService,
-                                ResultEvent.Navigate(Screen.HomeScreen.route)
-                            ),
+                            listOf(ResultEvent.Navigate(Screen.HomeScreen.route)),
                             events.await()
                         )
                         result.distanceInMeters
@@ -104,6 +136,7 @@ class RunSessionRegressionTest {
                 }
             }
 
+            assertEquals(1, clears)
             val saved = repository.getAllRunsSortedByDate().first().single()
             assertEquals(120_000L, saved.timeInMillis)
             assertEquals(resultDistance.toInt(), saved.distanceInMeters)

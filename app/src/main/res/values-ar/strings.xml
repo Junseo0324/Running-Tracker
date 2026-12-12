@@ -28,7 +28,6 @@
     <string name="delete_run_message">هل تريد حذف هذا الجري؟ لا يمكن التراجع عن الحذف.</string>
     <string name="delete">حذف</string>
     <string name="cancel">إلغاء</string>
-    <string name="cd_close">إغلاق</string>
     <string name="cd_back">رجوع</string>
     <string name="cd_run_path">مسار الجري</string>
     <string name="cd_lock">قفل</string>
@@ -38,4 +37,11 @@
     <string name="checkpoint_save_error">تعذر الحفظ المؤقت. يستمر التتبع.</string>
     <string name="checkpoint_clear_error">تعذر حذف النسخة المؤقتة. قد يظهر هذا الجري مرة أخرى.</string>
     <string name="tracking_command_error">تعذر إرسال الأمر. افتح التطبيق وحاول مرة أخرى.</string>
+    <string name="discard_run">تجاهل الجري</string>
+    <string name="discard_message">هل تريد تجاهل هذا الجري دون حفظه؟ لا يمكن التراجع عن ذلك.</string>
+    <string name="run_save_failed">تعذر حفظ الجري. لا تزال بياناتك موجودة. حاول مرة أخرى.</string>
+    <string name="saved_cleanup_failed">تم حفظ الجري. أعد محاولة حذف النسخة المؤقتة.</string>
+    <string name="discard_failed">تعذر تجاهل الجري. حاول مرة أخرى.</string>
+    <string name="processing_run">جارٍ التنفيذ…</string>
+    <string name="retry_cleanup">إعادة محاولة حذف النسخة المؤقتة</string>
 </resources>

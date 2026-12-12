@@ -28,7 +28,6 @@
     <string name="delete_run_message">이 러닝 기록을 삭제할까요? 삭제한 기록은 되돌릴 수 없어요.</string>
     <string name="delete">삭제</string>
     <string name="cancel">취소</string>
-    <string name="cd_close">닫기</string>
     <string name="cd_back">뒤로</string>
     <string name="cd_run_path">러닝 경로</string>
     <string name="cd_lock">잠금</string>
@@ -38,4 +37,11 @@
     <string name="checkpoint_save_error">임시 저장에 실패했어요. 운동 측정은 계속됩니다.</string>
     <string name="checkpoint_clear_error">임시 기록을 삭제하지 못해 이 운동이 다시 표시될 수 있어요.</string>
     <string name="tracking_command_error">운동 명령을 전달하지 못했어요. 앱을 열고 다시 시도해 주세요.</string>
+    <string name="discard_run">기록 버리기</string>
+    <string name="discard_message">이 운동을 저장하지 않고 버릴까요? 버린 기록은 복구할 수 없어요.</string>
+    <string name="run_save_failed">저장하지 못했어요. 운동 기록은 남아 있으니 다시 시도해 주세요.</string>
+    <string name="saved_cleanup_failed">운동은 저장됐어요. 임시 기록 삭제만 다시 시도해 주세요.</string>
+    <string name="discard_failed">운동 기록을 버리지 못했어요. 다시 시도해 주세요.</string>
+    <string name="processing_run">처리 중…</string>
+    <string name="retry_cleanup">임시 기록 삭제 재시도</string>
 </resources>

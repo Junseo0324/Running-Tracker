@@ -25,6 +25,9 @@ class RunSessionRepositoryImpl @Inject constructor(
         }
     }
 
+    override fun compareAndSet(expected: RunSessionState, updated: RunSessionState) =
+        state.compareAndSet(expected, updated)
+
     override fun update(transform: (RunSessionState) -> RunSessionState) {
         state.update(transform)
     }

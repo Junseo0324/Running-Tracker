@@ -1,5 +1,6 @@
 package com.devhjs.runningtracker.domain.tracking
 
+import com.devhjs.runningtracker.data.repository.RunCheckpointRepositoryImpl
 import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
 import com.devhjs.runningtracker.domain.datasource.TempRunDataSource
 import com.devhjs.runningtracker.domain.location.LocationClient
@@ -7,6 +8,8 @@ import com.devhjs.runningtracker.domain.model.RunCheckpoint
 import com.devhjs.runningtracker.domain.model.RunPoint
 import com.devhjs.runningtracker.domain.model.RunStatus
 import com.devhjs.runningtracker.domain.tracking.RunSessionController.Event
+import com.devhjs.runningtracker.domain.usecase.DiscardRunUseCase
+import com.devhjs.runningtracker.domain.usecase.RunResultFinalizer
 import com.devhjs.runningtracker.fake.FakeGpsStatusClient
 import com.devhjs.runningtracker.fake.FakeTempRunDataSource
 import com.devhjs.runningtracker.fake.testRunningManager
@@ -131,6 +134,22 @@ class RunSessionControllerTest {
         runCurrent()
         assertEquals(RunStatus.RUNNING, controller.sessionState.value.status)
         assertEquals(12_345L, controller.sessionState.value.durationInMillis)
+    }
+
+    @Test
+    fun discardingRestoredSessionWithoutForegroundStartClosesService() = runTest {
+        val sessions = RunSessionRepositoryImpl(FakeGpsStatusClient(), backgroundScope)
+        storage.savedState = RunCheckpoint(12_345L, emptyList(), "previous", distanceInMeters = 0f)
+        val manager = testRunningManager(sessions, storage, RunCalculator { _, _ -> 0f })
+        val controller = RunSessionController(manager, locations, RunTimer { 0L }, backgroundScope, events::add)
+        controller.restore()
+        runCurrent()
+        assertEquals(RunStatus.PAUSED, controller.sessionState.value.status)
+        val checkpoints = RunCheckpointRepositoryImpl(sessions, storage)
+        val discard = DiscardRunUseCase(RunResultFinalizer(sessions, checkpoints))
+        discard("previous")
+        runCurrent()
+        assertEquals(listOf(Event.RESULT_CLOSED), events)
     }
 
     @Test

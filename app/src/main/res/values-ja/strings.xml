@@ -28,7 +28,6 @@
     <string name="delete_run_message">このランニング記録を削除しますか？削除した記録は元に戻せません。</string>
     <string name="delete">削除</string>
     <string name="cancel">キャンセル</string>
-    <string name="cd_close">閉じる</string>
     <string name="cd_back">戻る</string>
     <string name="cd_run_path">ランニングルート</string>
     <string name="cd_lock">ロック</string>
@@ -38,4 +37,11 @@
     <string name="checkpoint_save_error">一時保存できませんでした。計測は続きます。</string>
     <string name="checkpoint_clear_error">一時記録を削除できなかったため、このランが再び表示される場合があります。</string>
     <string name="tracking_command_error">操作を実行できませんでした。アプリを開いてもう一度お試しください。</string>
+    <string name="discard_run">記録を破棄</string>
+    <string name="discard_message">このランを保存せずに破棄しますか？元に戻せません。</string>
+    <string name="run_save_failed">保存できませんでした。記録は残っています。もう一度お試しください。</string>
+    <string name="saved_cleanup_failed">保存しました。一時記録の削除を再試行してください。</string>
+    <string name="discard_failed">破棄できませんでした。もう一度お試しください。</string>
+    <string name="processing_run">処理中…</string>
+    <string name="retry_cleanup">一時記録の削除を再試行</string>
 </resources>

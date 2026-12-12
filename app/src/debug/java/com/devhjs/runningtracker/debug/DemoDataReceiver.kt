@@ -17,6 +17,7 @@ import com.devhjs.runningtracker.data.local.RunEntity
 import com.devhjs.runningtracker.data.local.RunningDatabase
 import com.devhjs.runningtracker.domain.manager.RunningManager
 import com.devhjs.runningtracker.domain.model.RunPoint
+import com.devhjs.runningtracker.domain.usecase.DiscardRunUseCase
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -55,6 +56,7 @@ class DemoDataReceiver : BroadcastReceiver() {
         fun runDao(): RunDAO
         fun database(): RunningDatabase
         fun runningManager(): RunningManager
+        fun discardRun(): DiscardRunUseCase
     }
 
     @Serializable

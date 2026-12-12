@@ -31,7 +31,6 @@
     <string name="delete_run_message">Delete this run? This can\'t be undone.</string>
     <string name="delete">Delete</string>
     <string name="cancel">Cancel</string>
-    <string name="cd_close">Close</string>
     <string name="cd_back">Back</string>
     <string name="cd_run_path">Run path</string>
     <string name="cd_lock">Lock</string>
@@ -41,4 +40,11 @@
     <string name="checkpoint_save_error">Could not back up this run. Tracking continues.</string>
     <string name="checkpoint_clear_error">Could not remove the backup. This run may appear again.</string>
     <string name="tracking_command_error">Could not send the command. Open the app and try again.</string>
+    <string name="discard_run">Discard run</string>
+    <string name="discard_message">Discard this run without saving it? This cannot be undone.</string>
+    <string name="run_save_failed">Could not save this run. Your data is still here. Try again.</string>
+    <string name="saved_cleanup_failed">Run saved. Please retry removing the temporary copy.</string>
+    <string name="discard_failed">Could not discard this run. Try again.</string>
+    <string name="processing_run">Processing…</string>
+    <string name="retry_cleanup">Retry cleanup</string>
 </resources>

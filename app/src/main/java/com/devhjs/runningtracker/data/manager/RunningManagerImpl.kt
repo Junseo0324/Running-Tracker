@@ -2,6 +2,7 @@ package com.devhjs.runningtracker.data.manager
 
 import com.devhjs.runningtracker.domain.manager.RunningManager
 import com.devhjs.runningtracker.domain.model.RunPoint
+import com.devhjs.runningtracker.domain.model.RunResultPhase
 import com.devhjs.runningtracker.domain.model.RunSessionState
 import com.devhjs.runningtracker.domain.model.RunStatus
 import com.devhjs.runningtracker.domain.repository.RunCheckpointRepository
@@ -25,6 +26,7 @@ class RunningManagerImpl @Inject constructor(
         val newId = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
         repository.update { state ->
+            if (state.resultPhase != RunResultPhase.READY) return@update state
             when (state.status) {
                 RunStatus.RUNNING, RunStatus.RESTORING -> state
                 RunStatus.IDLE, RunStatus.PAUSED, RunStatus.FINISHED -> state.copy(
@@ -43,6 +45,7 @@ class RunningManagerImpl @Inject constructor(
 
     private fun halt(target: RunStatus, elapsedMillis: Long?) {
         repository.update { state ->
+            if (state.resultPhase != RunResultPhase.READY) return@update state
             val finishingPaused = target == RunStatus.FINISHED && state.status == RunStatus.PAUSED
             if (!state.isTracking && !finishingPaused) return@update state
             val duration = maxOf(state.durationInMillis, elapsedMillis ?: 0L)
@@ -54,7 +57,12 @@ class RunningManagerImpl @Inject constructor(
     }
 
     override suspend fun stopRun() {
-        repository.update { RunSessionState(isGpsEnabled = it.isGpsEnabled) }
+        val sessionId = sessionState.value.sessionId
+        while (true) {
+            val current = sessionState.value
+            if (current.sessionId != sessionId || current.resultPhase != RunResultPhase.READY) return
+            if (repository.compareAndSet(current, RunSessionState(isGpsEnabled = current.isGpsEnabled))) break
+        }
         checkpoints.clear()
     }
 

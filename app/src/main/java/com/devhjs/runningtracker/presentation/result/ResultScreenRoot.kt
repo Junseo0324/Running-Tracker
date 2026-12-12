@@ -9,7 +9,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.devhjs.runningtracker.presentation.util.AdHelper
 import com.devhjs.runningtracker.presentation.util.SystemBarIcons
 import com.devhjs.runningtracker.presentation.util.openExternalUrl
-import com.devhjs.runningtracker.service.TrackingCommand
 
 @Composable
 fun ResultScreenRoot(
@@ -32,7 +31,6 @@ fun ResultScreenRoot(
                 is ResultEvent.Navigate -> {
                     onNavigate(event.route)
                 }
-                ResultEvent.StopService -> TrackingCommand.STOP.send(context)
                 is ResultEvent.OpenUrl -> {
                     context.openExternalUrl(event.url)
                 }

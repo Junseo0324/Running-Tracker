@@ -15,6 +15,7 @@ import com.devhjs.runningtracker.data.datasource.TempRunDataSourceImpl
 import com.devhjs.runningtracker.debug.DemoDataReceiver
 import com.devhjs.runningtracker.domain.model.RunCheckpoint
 import com.devhjs.runningtracker.domain.model.RunStatus
+import com.devhjs.runningtracker.domain.usecase.RunResultOutcome
 import com.devhjs.runningtracker.presentation.MainActivity
 import com.devhjs.runningtracker.service.TrackingCommand
 import dagger.hilt.android.EntryPointAccessors
@@ -43,10 +44,10 @@ class TrackingServiceTest {
     private fun exerciseService(restore: Boolean) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val manager = EntryPointAccessors.fromApplication(
+        val dependencies = EntryPointAccessors.fromApplication(
             context, DemoDataReceiver.DemoEntryPoint::class.java
-        ).runningManager()
-        val session = manager.sessionState
+        )
+        val session = dependencies.runningManager().sessionState
         assumeTrue("기존 세션 보호", session.value.status == RunStatus.IDLE)
         assumeTrue("기존 임시 파일 보호", !context.getFileStreamPath("temp_run_state.json").exists())
         instrumentation.uiAutomation.grantRuntimePermission(
@@ -144,9 +145,13 @@ class TrackingServiceTest {
                         assertNotification(finished.durationInMillis)
                         while (storage.restoreState()?.status != RunStatus.FINISHED) delay(50)
                         assertEquals(finished.sessionId, storage.restoreState()?.sessionId)
+                        val outcome = dependencies.discardRun()(checkNotNull(finished.sessionId))
+                        assertEquals(RunResultOutcome.COMPLETED, outcome)
+                        assertNull(storage.restoreState())
+                        while (currentNotification() != null) delay(50)
                     }
                 } finally {
-                    TrackingCommand.STOP.send(context)
+                    if (session.value.status != RunStatus.IDLE) TrackingCommand.STOP.send(context)
                     withTimeout(5_000) {
                         val stopped = session.first { it.status == RunStatus.IDLE }
                         assertTrue(stopped.pathPoints.isEmpty())

@@ -22,10 +22,12 @@ fun PrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     color: Color = RunningGreen,
-    textColor: Color = RunningBlack
+    textColor: Color = RunningBlack,
+    enabled: Boolean = true
 ) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp),
