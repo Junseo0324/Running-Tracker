@@ -1,6 +1,5 @@
 package com.devhjs.runningtracker.presentation.run
 
-import android.content.Intent
 import android.location.Location
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
@@ -15,7 +14,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.devhjs.runningtracker.core.Constants
 import com.devhjs.runningtracker.presentation.util.SystemBarIcons
-import com.devhjs.runningtracker.service.TrackingService
+import com.devhjs.runningtracker.service.TrackingCommand
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
@@ -47,12 +46,9 @@ fun RunScreenRoot(
         viewModel.event.collect { event ->
             when (event) {
                 is RunEvent.Navigate -> onNavigate(event.route)
-                is RunEvent.ServiceAction -> {
-                    Intent(context, TrackingService::class.java).also {
-                        it.action = event.action
-                        context.startService(it)
-                    }
-                }
+                RunEvent.StartOrResume -> TrackingCommand.START_OR_RESUME.send(context)
+                RunEvent.Pause -> TrackingCommand.PAUSE.send(context)
+                RunEvent.Finish -> TrackingCommand.FINISH.send(context)
             }
         }
     }

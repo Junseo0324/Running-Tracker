@@ -40,4 +40,5 @@
     <string name="checkpoint_restore_error">Could not restore the previous run. Try again.</string>
     <string name="checkpoint_save_error">Could not back up this run. Tracking continues.</string>
     <string name="checkpoint_clear_error">Could not remove the backup. This run may appear again.</string>
+    <string name="tracking_command_error">Could not send the command. Open the app and try again.</string>
 </resources>

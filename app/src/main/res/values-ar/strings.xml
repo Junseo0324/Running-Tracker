@@ -37,4 +37,5 @@
     <string name="checkpoint_restore_error">تعذرت استعادة الجري السابق. حاول مرة أخرى.</string>
     <string name="checkpoint_save_error">تعذر الحفظ المؤقت. يستمر التتبع.</string>
     <string name="checkpoint_clear_error">تعذر حذف النسخة المؤقتة. قد يظهر هذا الجري مرة أخرى.</string>
+    <string name="tracking_command_error">تعذر إرسال الأمر. افتح التطبيق وحاول مرة أخرى.</string>
 </resources>

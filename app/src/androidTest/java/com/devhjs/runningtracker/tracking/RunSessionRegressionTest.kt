@@ -4,7 +4,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.devhjs.runningtracker.core.Constants
 import com.devhjs.runningtracker.core.util.MapUtils
 import com.devhjs.runningtracker.data.datasource.TempRunDataSourceImpl
 import com.devhjs.runningtracker.data.local.RunningDatabase
@@ -92,7 +91,7 @@ class RunSessionRegressionTest {
                         vm.onAction(ResultAction.OnSaveClick)
                         assertEquals(
                             listOf(
-                                ResultEvent.StopService(Constants.ACTION_STOP_SERVICE),
+                                ResultEvent.StopService,
                                 ResultEvent.Navigate(Screen.HomeScreen.route)
                             ),
                             events.await()

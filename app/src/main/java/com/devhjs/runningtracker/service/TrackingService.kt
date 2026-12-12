@@ -1,30 +1,13 @@
 package com.devhjs.runningtracker.service
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
-import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.os.Build
 import android.widget.Toast
-import androidx.core.app.NotificationCompat
-import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.devhjs.runningtracker.R
-import com.devhjs.runningtracker.core.Constants
-import com.devhjs.runningtracker.core.Constants.ACTION_FINISH_SERVICE
-import com.devhjs.runningtracker.core.Constants.ACTION_PAUSE_SERVICE
-import com.devhjs.runningtracker.core.Constants.ACTION_START_OR_RESUME_SERVICE
-import com.devhjs.runningtracker.core.Constants.ACTION_STOP_SERVICE
-import com.devhjs.runningtracker.core.Constants.NOTIFICATION_CHANNEL_ID
-import com.devhjs.runningtracker.core.Constants.NOTIFICATION_ID
 import com.devhjs.runningtracker.core.util.LocationUtils
-import com.devhjs.runningtracker.core.util.TimeUtils
 import com.devhjs.runningtracker.domain.tracking.RunSessionController
 import com.devhjs.runningtracker.domain.tracking.RunSessionController.Event
-import com.devhjs.runningtracker.presentation.MainActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -35,40 +18,29 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class TrackingService : LifecycleService() {
     @Inject lateinit var controllerFactory: RunSessionController.Factory
-    @Inject lateinit var notification: NotificationCompat.Builder
+    @Inject lateinit var notification: TrackingNotification
 
     private lateinit var controller: RunSessionController
-    private var foreground = false
-    private val notifications by lazy {
-        getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    }
 
     override fun onCreate() {
         super.onCreate()
         controller = controllerFactory.create(lifecycleScope, ::onSessionEvent)
-        val intent = Intent(this, MainActivity::class.java).setAction(Constants.ACTION_SHOW_TRACKING_FRAGMENT)
-        notification.setContentIntent(
-            PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        )
         lifecycleScope.launch {
-            controller.sessionState.map { it.durationInMillis }.distinctUntilChanged().collect { elapsed ->
-                notification.setContentText(TimeUtils.getFormattedStopWatchTime(elapsed))
-                if (foreground) notifications.notify(NOTIFICATION_ID, notification.build())
-            }
+            controller.sessionState.map { it.durationInMillis }
+                .distinctUntilChanged()
+                .collect(notification::update)
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        when (intent?.action) {
-            null -> controller.restore()
-            ACTION_START_OR_RESUME_SERVICE -> {
-                if (ensureForeground()) controller.startOrResume()
-            }
-            ACTION_PAUSE_SERVICE -> controller.pause()
-            ACTION_FINISH_SERVICE -> controller.finish()
-            ACTION_STOP_SERVICE -> {
-                removeForeground()
+        when (TrackingCommand.fromAction(intent?.action)) {
+            null -> if (intent == null) controller.restore()
+            TrackingCommand.START_OR_RESUME -> startTracking()
+            TrackingCommand.PAUSE -> controller.pause()
+            TrackingCommand.FINISH -> controller.finish()
+            TrackingCommand.STOP -> {
+                notification.stop()
                 val cleanup = controller.stop()
                 lifecycleScope.launch {
                     cleanup.join()
@@ -79,42 +51,24 @@ class TrackingService : LifecycleService() {
         return START_STICKY
     }
 
-    private fun ensureForeground(): Boolean {
+    private fun startTracking() {
         if (!LocationUtils.hasLocationPermissions(this)) {
             controller.locationDenied()
-            return false
+            return
         }
-        if (foreground) return true
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            notifications.createNotificationChannel(
-                NotificationChannel(
-                    NOTIFICATION_CHANNEL_ID,
-                    getString(R.string.notification_channel_name),
-                    NotificationManager.IMPORTANCE_LOW
-                )
-            )
-        }
-        return try {
-            ServiceCompat.startForeground(
-                this,
-                NOTIFICATION_ID,
-                notification.build(),
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-                } else 0
-            )
-            foreground = true
-            true
-        } catch (e: SecurityException) {
-            Timber.e(e, "포그라운드 서비스 시작 실패")
+        try {
+            notification.start(controller.sessionState.value.durationInMillis)
+        } catch (error: SecurityException) {
+            Timber.e(error, "포그라운드 서비스 권한 오류")
             controller.locationDenied()
-            false
+            return
+        } catch (error: IllegalStateException) {
+            Timber.e(error, "포그라운드 서비스 시작 제한")
+            Toast.makeText(this, R.string.tracking_command_error, Toast.LENGTH_LONG).show()
+            stopSelf()
+            return
         }
-    }
-
-    private fun removeForeground() {
-        foreground = false
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        controller.startOrResume()
     }
 
     private fun onSessionEvent(event: Event) {
@@ -127,7 +81,7 @@ class TrackingService : LifecycleService() {
         }
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         if (event == Event.RESTORE_FAILED || event == Event.LOCATION_DENIED) {
-            removeForeground()
+            notification.stop()
             stopSelf()
         }
     }

@@ -37,4 +37,5 @@
     <string name="checkpoint_restore_error">पिछली दौड़ बहाल नहीं हो सकी। फिर कोशिश करें।</string>
     <string name="checkpoint_save_error">बैकअप नहीं बन सका। ट्रैकिंग जारी है।</string>
     <string name="checkpoint_clear_error">बैकअप हटाया नहीं जा सका। यह दौड़ फिर दिखाई दे सकती है।</string>
+    <string name="tracking_command_error">निर्देश नहीं भेजा जा सका। ऐप खोलकर फिर कोशिश करें।</string>
 </resources>

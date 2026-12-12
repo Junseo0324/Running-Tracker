@@ -37,4 +37,5 @@
     <string name="checkpoint_restore_error">이전 운동을 복구하지 못했어요. 다시 시도해 주세요.</string>
     <string name="checkpoint_save_error">임시 저장에 실패했어요. 운동 측정은 계속됩니다.</string>
     <string name="checkpoint_clear_error">임시 기록을 삭제하지 못해 이 운동이 다시 표시될 수 있어요.</string>
+    <string name="tracking_command_error">운동 명령을 전달하지 못했어요. 앱을 열고 다시 시도해 주세요.</string>
 </resources>

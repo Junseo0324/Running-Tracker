@@ -2,7 +2,6 @@ package com.devhjs.runningtracker.presentation.run
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.devhjs.runningtracker.core.Constants
 import com.devhjs.runningtracker.domain.manager.RunningManager
 import com.devhjs.runningtracker.presentation.navigation.Screen
 import com.devhjs.runningtracker.presentation.util.toLatLng
@@ -54,18 +53,18 @@ class RunViewModel @Inject constructor(
             }
             RunAction.OnResume -> {
                 viewModelScope.launch {
-                    _event.emit(RunEvent.ServiceAction(Constants.ACTION_START_OR_RESUME_SERVICE))
+                    _event.emit(RunEvent.StartOrResume)
                 }
             }
             RunAction.OnPause -> {
                 viewModelScope.launch {
-                    _event.emit(RunEvent.ServiceAction(Constants.ACTION_PAUSE_SERVICE))
+                    _event.emit(RunEvent.Pause)
                 }
             }
             RunAction.OnFinish -> {
                 if (!runningManager.sessionState.value.canFinish) return
                 viewModelScope.launch {
-                    _event.emit(RunEvent.ServiceAction(Constants.ACTION_FINISH_SERVICE))
+                    _event.emit(RunEvent.Finish)
                     _event.emit(RunEvent.Navigate(Screen.ResultScreen.route))
                 }
             }

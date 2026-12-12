@@ -1,6 +1,5 @@
 package com.devhjs.runningtracker.presentation.result
 
-import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -10,7 +9,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.devhjs.runningtracker.presentation.util.AdHelper
 import com.devhjs.runningtracker.presentation.util.SystemBarIcons
 import com.devhjs.runningtracker.presentation.util.openExternalUrl
-import com.devhjs.runningtracker.service.TrackingService
+import com.devhjs.runningtracker.service.TrackingCommand
 
 @Composable
 fun ResultScreenRoot(
@@ -33,12 +32,7 @@ fun ResultScreenRoot(
                 is ResultEvent.Navigate -> {
                     onNavigate(event.route)
                 }
-                is ResultEvent.StopService -> {
-                    Intent(context, TrackingService::class.java).also {
-                        it.action = event.action
-                        context.startService(it)
-                    }
-                }
+                ResultEvent.StopService -> TrackingCommand.STOP.send(context)
                 is ResultEvent.OpenUrl -> {
                     context.openExternalUrl(event.url)
                 }

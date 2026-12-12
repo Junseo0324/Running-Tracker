@@ -2,7 +2,6 @@ package com.devhjs.runningtracker.presentation.run
 
 import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
-import com.devhjs.runningtracker.core.Constants
 import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
 import com.devhjs.runningtracker.domain.tracking.RunCalculator
 import com.devhjs.runningtracker.fake.FakeGpsStatusClient
@@ -32,8 +31,8 @@ class RunViewModelTest {
         val vm = RunViewModel(manager)
         try {
             vm.event.test {
-                val start = RunEvent.ServiceAction(Constants.ACTION_START_OR_RESUME_SERVICE)
-                val pause = RunEvent.ServiceAction(Constants.ACTION_PAUSE_SERVICE)
+                val start = RunEvent.StartOrResume
+                val pause = RunEvent.Pause
 
                 vm.onAction(RunAction.OnFinish)
                 expectNoEvents()
@@ -52,7 +51,7 @@ class RunViewModelTest {
                 assertEquals(pause, awaitItem())
                 manager.pauseRun()
                 vm.onAction(RunAction.OnFinish)
-                assertEquals(RunEvent.ServiceAction(Constants.ACTION_FINISH_SERVICE), awaitItem())
+                assertEquals(RunEvent.Finish, awaitItem())
                 assertEquals(RunEvent.Navigate(Screen.ResultScreen.route), awaitItem())
                 expectNoEvents()
             }

@@ -8,7 +8,6 @@ import android.graphics.Path
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.devhjs.runningtracker.core.Constants
 import com.devhjs.runningtracker.core.defaultCoupangLink
 import com.devhjs.runningtracker.core.util.ImageUtils
 import com.devhjs.runningtracker.domain.affiliate.CoupangRecommender
@@ -67,7 +66,7 @@ class ResultViewModel @Inject constructor(
         when(action) {
             ResultAction.OnDiscardClick -> {
                 viewModelScope.launch {
-                    _event.emit(ResultEvent.StopService(Constants.ACTION_STOP_SERVICE))
+                    _event.emit(ResultEvent.StopService)
                     _event.emit(ResultEvent.Navigate(Screen.HomeScreen.route))
                 }
             }
@@ -103,7 +102,7 @@ class ResultViewModel @Inject constructor(
             )
 
             mainRepository.insertRun(run, currentState.pathPoints)
-            _event.emit(ResultEvent.StopService(Constants.ACTION_STOP_SERVICE))
+            _event.emit(ResultEvent.StopService)
             _event.emit(ResultEvent.Navigate(Screen.HomeScreen.route))
         }
     }
