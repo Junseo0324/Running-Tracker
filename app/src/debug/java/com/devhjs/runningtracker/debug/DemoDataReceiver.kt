@@ -148,9 +148,10 @@ class DemoDataReceiver : BroadcastReceiver() {
         val distance = MapUtils.calculatePolylineLength(path)
 
         manager.stopRun()
+        manager.startResumeRun()
         path.forEach { manager.addLocation(it) }
         manager.updateDuration((distance / 1000f * RUN_PACE_SEC_PER_KM).roundToLong() * 1000L)
-        if (tracking) manager.startResumeRun() else manager.pauseRun()
+        if (!tracking) manager.pauseRun()
 
         val last = path.last()
         Timber.d("데모 러닝 상태: ${region.name} ${distance.roundToInt()}m, 현재 위치 ${last.latitude},${last.longitude}")

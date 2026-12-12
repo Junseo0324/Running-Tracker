@@ -11,10 +11,10 @@ import androidx.lifecycle.viewModelScope
 import com.devhjs.runningtracker.core.Constants
 import com.devhjs.runningtracker.core.defaultCoupangLink
 import com.devhjs.runningtracker.core.util.ImageUtils
-import com.devhjs.runningtracker.core.util.MapUtils
 import com.devhjs.runningtracker.domain.affiliate.CoupangRecommender
 import com.devhjs.runningtracker.domain.manager.RunningManager
 import com.devhjs.runningtracker.domain.model.Run
+import com.devhjs.runningtracker.domain.model.RunPath
 import com.devhjs.runningtracker.domain.region.CountryProvider
 import com.devhjs.runningtracker.domain.repository.MainRepository
 import com.devhjs.runningtracker.presentation.navigation.Screen
@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
@@ -48,47 +47,19 @@ class ResultViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            runningManager.pathPoints.collect { pathPoints ->
-                _state.update { it.copy(pathPoints = pathPoints) }
-                calculateStats()
-            }
-        }
-        
-        viewModelScope.launch {
-            runningManager.durationInMillis.collect { timeInMillis ->
-                _state.update { it.copy(timeInMillis = timeInMillis) }
-                calculateStats()
-            }
-        }
-    }
-    
-    private fun calculateStats() {
-        val pathPoints = _state.value.pathPoints
-        var distanceInMeters = 0f
-        if (pathPoints.isNotEmpty()) {
-            pathPoints.forEach { polyline ->
-                distanceInMeters += MapUtils.calculatePolylineLength(polyline)
-            }
-        }
-        
-        val curTimeInMillis = _state.value.timeInMillis
-        val avgSpeed = if (curTimeInMillis > 0 && distanceInMeters > 0) {
-            (distanceInMeters / 1000f) / (curTimeInMillis / 1000f / 3600f)
-        } else {
-            0f
-        }
-        
-        val caloriesBurned = ((distanceInMeters / 1000f) * 60).toInt()
-        
-        _state.update { 
-            it.copy(
-                distanceInMeters = distanceInMeters,
-                avgSpeed = avgSpeed,
-                caloriesBurned = caloriesBurned,
-                coupangRecommendation = CoupangRecommender.forRun(
-                    distanceInMeters, countryCode, ::defaultCoupangLink
+            runningManager.sessionState.collect { session ->
+                val stats = session.stats
+                _state.value = ResultState(
+                    pathPoints = session.pathPoints,
+                    timeInMillis = session.durationInMillis,
+                    distanceInMeters = stats.distanceInMeters,
+                    avgSpeed = stats.avgSpeedInKmh,
+                    caloriesBurned = stats.caloriesBurned,
+                    coupangRecommendation = CoupangRecommender.forRun(
+                        stats.distanceInMeters, countryCode, ::defaultCoupangLink
+                    )
                 )
-            )
+            }
         }
     }
 
@@ -118,7 +89,7 @@ class ResultViewModel @Inject constructor(
         viewModelScope.launch {
             // 비트맵 생성과 PNG 압축은 메인 스레드에서 하기엔 무겁다.
             val img = withContext(Dispatchers.Default) {
-                val bitmap = generatePolylineBitmap()
+                val bitmap = generatePolylineBitmap(currentState.pathPoints)
                 ImageUtils.bitmapToBytes(bitmap).also { bitmap.recycle() }
             }
 
@@ -137,8 +108,7 @@ class ResultViewModel @Inject constructor(
         }
     }
 
-    private fun generatePolylineBitmap(): Bitmap {
-        val pathPoints = _state.value.pathPoints
+    private fun generatePolylineBitmap(pathPoints: RunPath): Bitmap {
         val width = MAP_SNAPSHOT_SIZE
         val height = MAP_SNAPSHOT_SIZE
         val bitmap = createBitmap(width, height)

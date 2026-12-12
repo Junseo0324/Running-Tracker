@@ -2,6 +2,7 @@ package com.devhjs.runningtracker.data.manager
 
 import android.content.Context
 import com.devhjs.runningtracker.data.datasource.TempRunDataSourceImpl
+import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
 import com.devhjs.runningtracker.domain.model.RunCheckpoint
 import com.devhjs.runningtracker.domain.model.RunPoint
 import com.devhjs.runningtracker.fake.FakeGpsStatusClient
@@ -29,20 +30,21 @@ class LegacyRunCheckpointTest {
             every { openFileInput(file.name) } answers { file.inputStream() }
         }
         val manager = RunningManagerImpl(
-            FakeGpsStatusClient(), TempRunDataSourceImpl(context), backgroundScope
+            RunSessionRepositoryImpl(FakeGpsStatusClient(), backgroundScope),
+            TempRunDataSourceImpl(context)
         )
 
         manager.restoreState()
 
-        assertFalse(manager.isTracking.value)
-        assertEquals(90_500L, manager.durationInMillis.value)
+        assertFalse(manager.sessionState.value.isTracking)
+        assertEquals(90_500L, manager.sessionState.value.durationInMillis)
         assertEquals(
             listOf(
                 listOf(RunPoint(37.5665, 126.978), RunPoint(37.5675, 126.978)),
                 listOf(RunPoint(37.58, 127.01), RunPoint(37.581, 127.01)),
                 emptyList()
             ),
-            manager.pathPoints.value
+            manager.sessionState.value.pathPoints
         )
     }
 

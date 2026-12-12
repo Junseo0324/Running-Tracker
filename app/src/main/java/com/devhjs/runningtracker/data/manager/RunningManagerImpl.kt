@@ -1,89 +1,104 @@
 package com.devhjs.runningtracker.data.manager
 
+import com.devhjs.runningtracker.core.util.MapUtils
 import com.devhjs.runningtracker.domain.datasource.TempRunDataSource
-import com.devhjs.runningtracker.domain.location.GpsStatusClient
 import com.devhjs.runningtracker.domain.manager.RunningManager
 import com.devhjs.runningtracker.domain.model.RunCheckpoint
-import com.devhjs.runningtracker.domain.model.RunPath
 import com.devhjs.runningtracker.domain.model.RunPoint
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
+import com.devhjs.runningtracker.domain.model.RunSessionState
+import com.devhjs.runningtracker.domain.model.RunStats
+import com.devhjs.runningtracker.domain.model.RunStatus
+import com.devhjs.runningtracker.domain.repository.RunSessionRepository
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class RunningManagerImpl @Inject constructor(
-    gpsStatusClient: GpsStatusClient,
-    private val tempRunDataSource: TempRunDataSource,
-    externalScope: CoroutineScope
+    private val repository: RunSessionRepository,
+    private val tempRunDataSource: TempRunDataSource
 ) : RunningManager {
-
-    private val _isTracking = MutableStateFlow(false)
-    override val isTracking: StateFlow<Boolean> = _isTracking.asStateFlow()
-
-    private val _pathPoints = MutableStateFlow<RunPath>(emptyList())
-    override val pathPoints: StateFlow<RunPath> = _pathPoints.asStateFlow()
-
-    private val _durationInMillis = MutableStateFlow(0L)
-    override val durationInMillis: StateFlow<Long> = _durationInMillis.asStateFlow()
-
-    /**
-     * GPS 상태 감지
-     * SharingStarted.Eagerly : 구독자가 없어도 항상 감시
-     * stateIn : Flow -> StateFlow 로 변환해 UI 가 구독하기 편하게 변경
-     */
-    override val isGpsEnabled: StateFlow<Boolean> = gpsStatusClient.getGpsStatusFlow()
-        .stateIn(
-            scope = externalScope,
-            started = SharingStarted.Eagerly,
-            initialValue = true
-        )
+    override val sessionState = repository.sessionState
 
     override suspend fun startResumeRun() {
-        _isTracking.value = true
+        val newId = UUID.randomUUID().toString()
+        val now = System.currentTimeMillis()
+        repository.update { state ->
+            when (state.status) {
+                RunStatus.RUNNING, RunStatus.RESTORING -> state
+                RunStatus.IDLE, RunStatus.PAUSED -> state.copy(
+                    sessionId = state.sessionId ?: newId,
+                    startedAt = if (state.sessionId == null) now else state.startedAt,
+                    status = RunStatus.RUNNING,
+                    pathPoints = state.pathPoints + listOf(emptyList<RunPoint>())
+                )
+            }
+        }
     }
 
     override suspend fun pauseRun() {
-        _isTracking.value = false
+        repository.update { if (it.isTracking) it.copy(status = RunStatus.PAUSED) else it }
     }
 
-    // 기록 종료 & 데이터 초기화
     override suspend fun stopRun() {
-        _isTracking.value = false
-        _pathPoints.value = emptyList()
-        _durationInMillis.value = 0L
+        repository.update { RunSessionState(isGpsEnabled = it.isGpsEnabled) }
         tempRunDataSource.clearData()
     }
 
     override suspend fun addLocation(location: RunPoint?) {
         if (location == null) return
-        _pathPoints.update { segments ->
-            val updated = segments.lastOrNull().orEmpty() + location
-            segments.dropLast(1) + listOf(updated)
+        repository.update { state ->
+            if (!state.isTracking) return@update state
+            val segments = state.pathPoints
+            val last = segments.lastOrNull().orEmpty()
+            val addedMeters = last.lastOrNull()?.let {
+                MapUtils.calculatePolylineLength(listOf(it, location))
+            } ?: 0f
+            state.copy(
+                pathPoints = segments.dropLast(1) + listOf(last + location),
+                stats = state.stats.copy(distanceInMeters = state.stats.distanceInMeters + addedMeters)
+            )
         }
     }
 
-    override suspend fun addEmptyPolyline() {
-        _pathPoints.update { it + listOf(emptyList<RunPoint>()) }
-    }
-
     override suspend fun updateDuration(timeInMillis: Long) {
-        _durationInMillis.value = timeInMillis
+        repository.update {
+            if (it.isTracking) it.copy(stats = it.stats.copy(durationInMillis = timeInMillis)) else it
+        }
     }
 
     override suspend fun persistState() {
-        tempRunDataSource.persistState(RunCheckpoint(_durationInMillis.value, _pathPoints.value))
+        val state = sessionState.value
+        tempRunDataSource.persistState(RunCheckpoint(state.durationInMillis, state.pathPoints))
     }
 
     override suspend fun restoreState() {
-        tempRunDataSource.restoreState()?.let { state ->
-            _durationInMillis.value = state.timeInMillis
-            _pathPoints.value = state.pathPoints
+        // 복구 중 종료되거나 새 세션이 시작되면 늦게 도착한 파일을 적용하지 않는다.
+        val id = UUID.randomUUID().toString()
+        repository.update {
+            if (it.status == RunStatus.IDLE) it.copy(sessionId = id, status = RunStatus.RESTORING) else it
+        }
+        if (sessionState.value.sessionId != id) return
+        try {
+            val checkpoint = tempRunDataSource.restoreState() ?: return
+            val distance = checkpoint.pathPoints.fold(0f) { total, segment ->
+                total + MapUtils.calculatePolylineLength(segment)
+            }
+            // 1.6.0 파일에는 시작 시각이 없으므로 복구 시각으로 대체하지 않는다.
+            repository.update {
+                if (it.sessionId != id) return@update it
+                it.copy(
+                    status = RunStatus.PAUSED,
+                    stats = RunStats(distance, checkpoint.timeInMillis),
+                    pathPoints = checkpoint.pathPoints
+                )
+            }
+        } finally {
+            repository.update {
+                if (it.sessionId == id && it.status == RunStatus.RESTORING) {
+                    RunSessionState(isGpsEnabled = it.isGpsEnabled)
+                } else it
+            }
         }
     }
 }

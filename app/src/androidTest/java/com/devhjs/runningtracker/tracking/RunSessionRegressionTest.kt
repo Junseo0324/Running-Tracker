@@ -11,11 +11,13 @@ import com.devhjs.runningtracker.data.location.MockGpsStatusClient
 import com.devhjs.runningtracker.data.location.MockLocationClient
 import com.devhjs.runningtracker.data.manager.RunningManagerImpl
 import com.devhjs.runningtracker.data.repository.MainRepositoryImpl
+import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
 import com.devhjs.runningtracker.domain.region.CountryProvider
 import com.devhjs.runningtracker.presentation.navigation.Screen
 import com.devhjs.runningtracker.presentation.result.ResultAction
 import com.devhjs.runningtracker.presentation.result.ResultEvent
 import com.devhjs.runningtracker.presentation.result.ResultViewModel
+import com.devhjs.runningtracker.presentation.run.RunViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +43,10 @@ class RunSessionRegressionTest {
         val db = Room.inMemoryDatabaseBuilder(context, RunningDatabase::class.java).build()
         val repository = MainRepositoryImpl(db.getRunDao())
         val gpsScope = CoroutineScope(Dispatchers.Default)
-        val manager = RunningManagerImpl(MockGpsStatusClient(), TempRunDataSourceImpl(context), gpsScope)
+        val manager = RunningManagerImpl(
+            RunSessionRepositoryImpl(MockGpsStatusClient(), gpsScope),
+            TempRunDataSourceImpl(context)
+        )
         val country = object : CountryProvider {
             override fun currentCountryCode() = "US"
         }
@@ -54,20 +59,25 @@ class RunSessionRegressionTest {
                 listOf(pointAt(0.100), pointAt(0.101))
             )
             for ((index, segment) in segments.withIndex()) {
-                manager.addEmptyPolyline()
                 manager.startResumeRun()
-                assertTrue(manager.isTracking.value)
+                assertTrue(manager.sessionState.value.isTracking)
                 segment.forEach { manager.addLocation(it) }
                 manager.updateDuration((index + 1) * 60_000L)
                 manager.pauseRun()
-                assertFalse(manager.isTracking.value)
+                assertFalse(manager.sessionState.value.isTracking)
             }
 
             val resultDistance = withContext(Dispatchers.Main.immediate) {
+                val runVm = RunViewModel(manager)
                 val vm = ResultViewModel(repository, manager, country)
                 try {
                     withTimeout(10_000) {
                         val result = vm.state.first { it.timeInMillis == 120_000L && it.pathPoints.size == 2 }
+                        val run = runVm.state.first { it.curTimeInMillis == 120_000L }
+                        assertEquals(run.pathPoints, result.pathPoints)
+                        assertEquals(run.distanceInMeters, result.distanceInMeters, 0f)
+                        assertEquals(run.avgSpeed, result.avgSpeed, 0f)
+                        assertEquals(run.caloriesBurned, result.caloriesBurned)
                         // 두 구간은 각각 약 111m. 일시정지 중 이동한 약 11km는 제외한다.
                         assertEquals(222f, result.distanceInMeters, 1f)
                         val events = async(start = CoroutineStart.UNDISPATCHED) {
@@ -84,6 +94,7 @@ class RunSessionRegressionTest {
                         result.distanceInMeters
                     }
                 } finally {
+                    runVm.viewModelScope.cancel()
                     vm.viewModelScope.cancel()
                 }
             }

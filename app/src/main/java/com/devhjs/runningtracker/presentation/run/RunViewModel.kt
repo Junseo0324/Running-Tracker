@@ -3,7 +3,6 @@ package com.devhjs.runningtracker.presentation.run
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.devhjs.runningtracker.core.Constants
-import com.devhjs.runningtracker.core.util.MapUtils
 import com.devhjs.runningtracker.domain.manager.RunningManager
 import com.devhjs.runningtracker.presentation.navigation.Screen
 import com.devhjs.runningtracker.presentation.util.toLatLng
@@ -15,7 +14,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import kotlin.math.roundToInt
 
 @HiltViewModel
 class RunViewModel @Inject constructor(
@@ -29,38 +27,21 @@ class RunViewModel @Inject constructor(
     val event = _event.asSharedFlow()
 
     init {
-        // 현재 러닝 여부 추적
         viewModelScope.launch {
-            runningManager.isTracking.collect { isTracking ->
-                 _state.update { it.copy(isTracking = isTracking) }
-            }
-        }
-
-        // 이동 경로 좌표
-        viewModelScope.launch {
-            runningManager.pathPoints.collect { pathPoints ->
-                _state.update { 
+            runningManager.sessionState.collect { session ->
+                val stats = session.stats
+                _state.update {
                     it.copy(
-                        pathPoints = pathPoints,
-                        currentLocation = pathPoints.lastOrNull()?.lastOrNull()?.toLatLng()
-                    ) 
+                        isTracking = session.isTracking,
+                        isGpsEnabled = session.isGpsEnabled,
+                        pathPoints = session.pathPoints,
+                        currentLocation = session.pathPoints.lastOrNull()?.lastOrNull()?.toLatLng(),
+                        curTimeInMillis = session.durationInMillis,
+                        distanceInMeters = stats.distanceInMeters,
+                        avgSpeed = stats.avgSpeedInKmh,
+                        caloriesBurned = stats.caloriesBurned
+                    )
                 }
-                updateStats()                
-            }
-        }
-
-        // 러닝 진행 시간 추적
-        viewModelScope.launch {
-            runningManager.durationInMillis.collect { time ->
-                 _state.update { it.copy(curTimeInMillis = time) }
-                updateStats()               
-            }
-        }
-
-        // GPS 활성 여부 추적
-        viewModelScope.launch {
-            runningManager.isGpsEnabled.collect { isGpsEnabled ->
-                _state.update { it.copy(isGpsEnabled = isGpsEnabled) }
             }
         }
     }
@@ -86,35 +67,6 @@ class RunViewModel @Inject constructor(
                     _event.emit(RunEvent.Navigate(Screen.ResultScreen.route))
                 }
             }
-        }
-    }
-
-    // 통계 계산 (거리, 평균 속도, 칼로리) 계산
-    private fun updateStats() {
-        val pathPoints = _state.value.pathPoints
-        val curTimeInMillis = _state.value.curTimeInMillis
-        
-        val distanceInMeters = if (pathPoints.isNotEmpty()) {
-            pathPoints.fold(0f) { acc, polyline ->
-                acc + MapUtils.calculatePolylineLength(polyline)
-            }
-        } else 0f
-        
-        val avgSpeed = if (curTimeInMillis > 0L) {
-             ((distanceInMeters / 1000f) / (curTimeInMillis / 1000f / 3600f) * 10).roundToInt() / 10f
-        } else {
-            0f
-        }
-
-        // 칼로리 : 거리 x 60 으로 처리
-        val caloriesBurned = ((distanceInMeters / 1000f) * 60).toInt()
-
-        _state.update {
-            it.copy(
-                distanceInMeters = distanceInMeters,
-                avgSpeed = if(avgSpeed.isNaN() || avgSpeed.isInfinite()) 0f else avgSpeed,
-                caloriesBurned = caloriesBurned
-            )
         }
     }
 }

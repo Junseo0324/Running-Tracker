@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -30,9 +32,10 @@ class HomeViewModel @Inject constructor(
     
     init {
         viewModelScope.launch {
-            runningManager.isGpsEnabled.collect { isGpsEnabled ->
-                _state.update { it.copy(isGpsEnabled = isGpsEnabled) }
-            }
+            runningManager.sessionState
+                .map { it.isGpsEnabled }
+                .distinctUntilChanged()
+                .collect { enabled -> _state.update { it.copy(isGpsEnabled = enabled) } }
         }
     }
 

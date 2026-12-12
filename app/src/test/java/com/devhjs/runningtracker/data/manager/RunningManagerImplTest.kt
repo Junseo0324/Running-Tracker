@@ -1,10 +1,12 @@
 package com.devhjs.runningtracker.data.manager
 
 import app.cash.turbine.test
+import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
 import com.devhjs.runningtracker.domain.model.RunCheckpoint
 import com.devhjs.runningtracker.domain.model.RunPoint
 import com.devhjs.runningtracker.fake.FakeGpsStatusClient
 import com.devhjs.runningtracker.fake.FakeTempRunDataSource
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -30,13 +32,12 @@ class RunningManagerImplTest {
     }
 
     /**
-     * isGpsEnabled 가 SharingStarted.Eagerly 로 무한 수집하므로,
+     * 저장소가 GPS 상태를 계속 수집하므로,
      * runTest 가 끝날 때 자동 취소되는 backgroundScope 를 외부 스코프로 넘긴다.
      */
     private fun TestScope.createManager() = RunningManagerImpl(
-        gpsStatusClient = gpsStatusClient,
-        tempRunDataSource = tempRunDataSource,
-        externalScope = backgroundScope
+        repository = RunSessionRepositoryImpl(gpsStatusClient, backgroundScope),
+        tempRunDataSource = tempRunDataSource
     )
 
     // --- 초기 상태 ---
@@ -45,9 +46,9 @@ class RunningManagerImplTest {
     fun `초기 상태는 추적 중이 아니고 경로와 시간이 비어 있다`() = runTest {
         val manager = createManager()
 
-        assertFalse(manager.isTracking.value)
-        assertTrue(manager.pathPoints.value.isEmpty())
-        assertEquals(0L, manager.durationInMillis.value)
+        assertFalse(manager.sessionState.value.isTracking)
+        assertTrue(manager.sessionState.value.pathPoints.isEmpty())
+        assertEquals(0L, manager.sessionState.value.durationInMillis)
     }
 
     // --- 추적 상태 제어 ---
@@ -56,7 +57,7 @@ class RunningManagerImplTest {
     fun `startResumeRun 호출 시 isTracking이 true가 된다`() = runTest {
         val manager = createManager()
 
-        manager.isTracking.test {
+        manager.sessionState.map { it.isTracking }.test {
             assertFalse(awaitItem())
 
             manager.startResumeRun()
@@ -73,7 +74,7 @@ class RunningManagerImplTest {
 
         manager.pauseRun()
 
-        assertFalse(manager.isTracking.value)
+        assertFalse(manager.sessionState.value.isTracking)
     }
 
     @Test
@@ -85,9 +86,9 @@ class RunningManagerImplTest {
 
         manager.stopRun()
 
-        assertFalse(manager.isTracking.value)
-        assertTrue(manager.pathPoints.value.isEmpty())
-        assertEquals(0L, manager.durationInMillis.value)
+        assertFalse(manager.sessionState.value.isTracking)
+        assertTrue(manager.sessionState.value.pathPoints.isEmpty())
+        assertEquals(0L, manager.sessionState.value.durationInMillis)
     }
 
     @Test
@@ -104,12 +105,13 @@ class RunningManagerImplTest {
     // --- 경로 누적 ---
 
     @Test
-    fun `첫 addLocation은 폴리라인을 새로 만들어 좌표를 담는다`() = runTest {
+    fun `첫 addLocation은 시작 구간에 좌표를 담는다`() = runTest {
         val manager = createManager()
+        manager.startResumeRun()
 
         manager.addLocation(RunPoint(37.5, 127.0))
 
-        val pathPoints = manager.pathPoints.value
+        val pathPoints = manager.sessionState.value.pathPoints
         assertEquals(1, pathPoints.size)
         assertEquals(1, pathPoints.first().size)
         assertEquals(37.5, pathPoints.first().first().latitude, 0.0001)
@@ -119,12 +121,13 @@ class RunningManagerImplTest {
     @Test
     fun `연속된 addLocation은 마지막 폴리라인에 누적된다`() = runTest {
         val manager = createManager()
+        manager.startResumeRun()
 
         manager.addLocation(RunPoint(37.0, 127.0))
         manager.addLocation(RunPoint(37.1, 127.1))
         manager.addLocation(RunPoint(37.2, 127.2))
 
-        val pathPoints = manager.pathPoints.value
+        val pathPoints = manager.sessionState.value.pathPoints
         assertEquals(1, pathPoints.size)
         assertEquals(3, pathPoints.first().size)
     }
@@ -132,23 +135,26 @@ class RunningManagerImplTest {
     @Test
     fun `location이 null이면 경로가 변하지 않는다`() = runTest {
         val manager = createManager()
+        manager.startResumeRun()
         manager.addLocation(RunPoint(37.0, 127.0))
-        val before = manager.pathPoints.value.first().size
+        val before = manager.sessionState.value.pathPoints.first().size
 
         manager.addLocation(null)
 
-        assertEquals(before, manager.pathPoints.value.first().size)
+        assertEquals(before, manager.sessionState.value.pathPoints.first().size)
     }
 
     @Test
-    fun `addEmptyPolyline 이후의 좌표는 새 폴리라인에 담긴다`() = runTest {
+    fun `재개 이후의 좌표는 새 폴리라인에 담긴다`() = runTest {
         val manager = createManager()
+        manager.startResumeRun()
         manager.addLocation(RunPoint(37.0, 127.0))
 
-        manager.addEmptyPolyline()
+        manager.pauseRun()
+        manager.startResumeRun()
         manager.addLocation(RunPoint(37.5, 127.5))
 
-        val pathPoints = manager.pathPoints.value
+        val pathPoints = manager.sessionState.value.pathPoints
         assertEquals(2, pathPoints.size)
         assertEquals(1, pathPoints[0].size)
         assertEquals(1, pathPoints[1].size)
@@ -159,8 +165,10 @@ class RunningManagerImplTest {
     fun `addLocation은 이전에 방출된 리스트를 변경하지 않고 새 리스트를 방출한다`() = runTest {
         val manager = createManager()
 
-        manager.pathPoints.test {
+        manager.sessionState.map { it.pathPoints }.test {
             assertTrue(awaitItem().isEmpty())
+            manager.startResumeRun()
+            assertTrue(awaitItem().single().isEmpty())
 
             manager.addLocation(RunPoint(37.0, 127.0))
             val first = awaitItem()
@@ -182,10 +190,11 @@ class RunningManagerImplTest {
     @Test
     fun `updateDuration은 전달받은 시간을 그대로 반영한다`() = runTest {
         val manager = createManager()
+        manager.startResumeRun()
 
         manager.updateDuration(12_345L)
 
-        assertEquals(12_345L, manager.durationInMillis.value)
+        assertEquals(12_345L, manager.sessionState.value.durationInMillis)
     }
 
     // --- 임시 저장 / 복구 ---
@@ -193,6 +202,7 @@ class RunningManagerImplTest {
     @Test
     fun `persistState는 현재 시간과 경로를 체크포인트로 전달한다`() = runTest {
         val manager = createManager()
+        manager.startResumeRun()
         manager.updateDuration(60_000L)
         manager.addLocation(RunPoint(37.0, 127.0))
         manager.addLocation(RunPoint(37.1, 127.1))
@@ -226,8 +236,8 @@ class RunningManagerImplTest {
 
         manager.restoreState()
 
-        assertEquals(90_000L, manager.durationInMillis.value)
-        val pathPoints = manager.pathPoints.value
+        assertEquals(90_000L, manager.sessionState.value.durationInMillis)
+        val pathPoints = manager.sessionState.value.pathPoints
         assertEquals(2, pathPoints.size)
         assertEquals(2, pathPoints[0].size)
         assertEquals(1, pathPoints[1].size)
@@ -236,19 +246,22 @@ class RunningManagerImplTest {
     }
 
     @Test
-    fun `저장된 상태가 없으면 restoreState는 아무것도 바꾸지 않는다`() = runTest {
+    fun `진행 중인 세션은 복구 요청으로 덮어쓰지 않는다`() = runTest {
         val manager = createManager()
+        manager.startResumeRun()
         manager.updateDuration(7_000L)
+        tempRunDataSource.savedState = RunCheckpoint(20_000L, emptyList())
 
         manager.restoreState()
 
-        assertEquals(7_000L, manager.durationInMillis.value)
-        assertTrue(manager.pathPoints.value.isEmpty())
+        assertEquals(7_000L, manager.sessionState.value.durationInMillis)
+        assertTrue(manager.sessionState.value.pathPoints.single().isEmpty())
     }
 
     @Test
     fun `persistState 후 새 매니저에서 restoreState하면 상태가 이어진다`() = runTest {
         val original = createManager()
+        original.startResumeRun()
         original.updateDuration(30_000L)
         original.addLocation(RunPoint(37.0, 127.0))
         original.persistState()
@@ -256,9 +269,9 @@ class RunningManagerImplTest {
         val restored = createManager()
         restored.restoreState()
 
-        assertEquals(30_000L, restored.durationInMillis.value)
-        assertEquals(1, restored.pathPoints.value.size)
-        assertEquals(37.0, restored.pathPoints.value.first().first().latitude, 0.0001)
+        assertEquals(30_000L, restored.sessionState.value.durationInMillis)
+        assertEquals(1, restored.sessionState.value.pathPoints.size)
+        assertEquals(37.0, restored.sessionState.value.pathPoints.first().first().latitude, 0.0001)
     }
 
     // --- GPS ---
@@ -267,7 +280,7 @@ class RunningManagerImplTest {
     fun `isGpsEnabled의 초기값은 true다`() = runTest {
         val manager = createManager()
 
-        assertTrue(manager.isGpsEnabled.value)
+        assertTrue(manager.sessionState.value.isGpsEnabled)
     }
 
     @Test
@@ -275,7 +288,7 @@ class RunningManagerImplTest {
         gpsStatusClient = FakeGpsStatusClient(initialEnabled = true)
         val manager = createManager()
 
-        manager.isGpsEnabled.test {
+        manager.sessionState.map { it.isGpsEnabled }.test {
             assertTrue(awaitItem())
 
             gpsStatusClient.emit(false)
@@ -290,8 +303,8 @@ class RunningManagerImplTest {
         gpsStatusClient = FakeGpsStatusClient(initialEnabled = false)
         val manager = createManager()
 
-        manager.isGpsEnabled.test {
-            // stateIn 의 initialValue 가 true 이므로 업스트림 값이 도착하기 전 true 가 먼저 보인다
+        manager.sessionState.map { it.isGpsEnabled }.test {
+            // 세션의 초기 GPS 값이 true 이므로 업스트림 값이 도착하기 전 true 가 먼저 보인다
             assertTrue(awaitItem())
             assertFalse(awaitItem())
 
