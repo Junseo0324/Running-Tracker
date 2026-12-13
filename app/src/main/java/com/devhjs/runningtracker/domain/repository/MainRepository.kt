@@ -18,6 +18,10 @@ interface MainRepository {
     /** 저장된 경로. 경로 저장 기능 이전에 만들어진 기록이면 빈 리스트다. */
     suspend fun getRunPath(runId: Int): RunPath
 
+    /** 목록 데이터에는 이미지가 없다. 표시할 카드만 ID로 이미지를 요청한다. */
+    fun getHistorySummaries(): Flow<List<Run>>
+    suspend fun getThumbnail(id: Int): ByteArray?
+
     fun getAllRunsSortedByDate(): Flow<List<Run>>
     fun getAllRunsSortedByDistance(): Flow<List<Run>>
     fun getAllRunsSortedByTimeInMillis(): Flow<List<Run>>

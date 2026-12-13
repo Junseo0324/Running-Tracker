@@ -53,6 +53,17 @@ interface RunDAO {
     @Query("SELECT encodedPath FROM run_path WHERE runId = :runId")
     suspend fun getEncodedPath(runId: Int): String?
 
+    // 목록은 이미지 BLOB을 Cursor와 StateFlow에 적재하지 않는다.
+    @Query("""
+        SELECT id, timestamp, avgSpeedInKMH, distanceInMeters, timeInMillis,
+               caloriesBurned, sessionId, NULL AS img
+        FROM running_table ORDER BY timestamp DESC, id DESC
+    """)
+    fun getHistorySummaries(): Flow<List<RunEntity>>
+
+    @Query("SELECT img FROM running_table WHERE id = :id")
+    suspend fun getThumbnail(id: Int): ByteArray?
+
     @Query("SELECT * FROM running_table ORDER BY timestamp DESC")
     fun getAllRunsSortedByDate(): Flow<List<RunEntity>>
 

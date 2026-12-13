@@ -42,6 +42,7 @@ fun RunHistoryScreenRoot(
 
     RunHistoryScreen(
         state = state,
+        loadThumbnail = viewModel::loadThumbnail,
         onAction = viewModel::onAction
     )
 }

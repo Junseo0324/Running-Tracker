@@ -42,6 +42,35 @@ class RunSessionPersistenceTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
+    fun historySummariesExcludeImagePayloadsAndPreserveDetails() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, RunningDatabase::class.java).build()
+        try {
+            val dao = db.getRunDao()
+            val history = MainRepositoryImpl(dao)
+            val bytes = ByteArray(32 * 1024) { it.toByte() }
+            repeat(256) { index ->
+                dao.insertRun(RunEntity(timestamp = index.toLong(), img = bytes, distanceInMeters = index))
+            }
+            val noImage = dao.insertRun(RunEntity(timestamp = 256)).toInt()
+            val rows = history.getHistorySummaries().first()
+            assertEquals(257, rows.size)
+            assertTrue(rows.all { it.img == null })
+            assertEquals(noImage, rows.first().id)
+            assertNull(history.getThumbnail(noImage))
+            assertEquals(255, rows[1].distanceInMeters)
+            val id = checkNotNull(rows[1].id)
+            assertArrayEquals(bytes, history.getThumbnail(id))
+            val original = checkNotNull(history.getRunById(id))
+            assertArrayEquals(bytes, original.img)
+            history.deleteRun(original)
+            assertNull(history.getThumbnail(id))
+            assertEquals(256, history.getHistorySummaries().first().size)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun freshDatabasePreservesFirstCommitAndEnforcesUniqueSessions() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, RunningDatabase::class.java).build()
         try {

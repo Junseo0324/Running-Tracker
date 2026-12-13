@@ -19,8 +19,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class RunHistoryViewModel @Inject constructor(
-    // init 블록에서 데이터를 가져온 후에 쓰지 않기 때문에 파라미터로 사용
-    mainRepository: MainRepository,
+    private val mainRepository: MainRepository,
     countryProvider: CountryProvider
 ) : ViewModel() {
 
@@ -33,7 +32,7 @@ class RunHistoryViewModel @Inject constructor(
     val event = _event.asSharedFlow()
 
     init {
-        mainRepository.getAllRunsSortedByDate().onEach { runs ->
+        mainRepository.getHistorySummaries().onEach { runs ->
             val totalDistance = runs.sumOf { it.distanceInMeters.toLong() }
             _state.update {
                 it.copy(
@@ -46,6 +45,8 @@ class RunHistoryViewModel @Inject constructor(
             }
         }.launchIn(viewModelScope)
     }
+
+    suspend fun loadThumbnail(id: Int): ByteArray? = mainRepository.getThumbnail(id)
 
     fun onAction(action: RunHistoryAction) {
         when (action) {

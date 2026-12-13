@@ -35,6 +35,11 @@ class MainRepositoryImpl @Inject constructor(
         return withContext(Dispatchers.Default) { PolylineEncoder.decodePath(encoded) }
     }
 
+    override fun getHistorySummaries(): Flow<List<Run>> =
+        runDao.getHistorySummaries().map { rows -> rows.map { it.toDomain() } }
+
+    override suspend fun getThumbnail(id: Int): ByteArray? = runDao.getThumbnail(id)
+
     override fun getAllRunsSortedByDate(): Flow<List<Run>> {
         return runDao.getAllRunsSortedByDate().map { entities -> entities.map { it.toDomain() } }
     }

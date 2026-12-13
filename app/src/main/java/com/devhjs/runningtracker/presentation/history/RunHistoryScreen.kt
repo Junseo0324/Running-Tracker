@@ -36,6 +36,7 @@ import com.devhjs.runningtracker.presentation.designsystem.TextWhite
 
 @Composable
 fun RunHistoryScreen(
+    loadThumbnail: suspend (Int) -> ByteArray? = { null },
     state: RunHistoryState = RunHistoryState(),
     onAction: (RunHistoryAction) -> Unit = {},
 ) {
@@ -84,9 +85,10 @@ fun RunHistoryScreen(
                     )
                 }
             }
-            items(state.runs) { run ->
+            items(state.runs, key = { requireNotNull(it.id) }) { run ->
                 RunItemCard(
                     run = run,
+                    loadThumbnail = loadThumbnail,
                     onClick = { run.id?.let { onAction(RunHistoryAction.OnRunClick(it)) } }
                 )
             }
