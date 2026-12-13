@@ -62,6 +62,7 @@ import com.devhjs.runningtracker.core.Constants.POLYLINE_COLOR
 import com.devhjs.runningtracker.core.Constants.POLYLINE_WIDTH
 import com.devhjs.runningtracker.core.util.LocationUtils
 import com.devhjs.runningtracker.core.util.TimeUtils
+import com.devhjs.runningtracker.presentation.components.PrimaryButton
 import com.devhjs.runningtracker.presentation.components.StatsCardItem
 import com.devhjs.runningtracker.presentation.components.StatusBarScrim
 import com.devhjs.runningtracker.presentation.designsystem.RunningBlack
@@ -116,7 +117,7 @@ fun RunScreen(
 
         StatusBarScrim(modifier = Modifier.align(Alignment.TopCenter))
 
-        if (state.canFinish) {
+        if (state.canFinish && !state.cleanupPending) {
              Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -186,7 +187,12 @@ fun RunScreen(
                      .padding(bottom = 32.dp),
                  contentAlignment = Alignment.Center
             ) {
-                if (state.isTracking && !state.isLocked) {
+                if (state.cleanupPending) {
+                    PrimaryButton(
+                        text = stringResource(R.string.workout_result),
+                        onClick = { onAction(RunAction.OnFinish) }
+                    )
+                } else if (state.isTracking && !state.isLocked) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceEvenly,

@@ -59,6 +59,42 @@ class RunDetailViewModelTest {
     )
 
     @Test
+    fun loadFailureCanRetryAndCorruptPathPreservesStats() = runTest {
+        coEvery { repository.getRunById(1) } throws java.io.IOException()
+        val vm = createViewModel()
+        assertTrue(vm.state.value.loadFailed)
+        coEvery { repository.getRunById(1) } returns run
+        coEvery { repository.getRunPath(1) } throws IndexOutOfBoundsException()
+        vm.onAction(RunDetailAction.OnRetryLoad)
+        assertFalse(vm.state.value.loadFailed)
+        assertTrue(vm.state.value.pathFailed)
+        assertEquals(run, vm.state.value.run)
+        assertTrue(vm.state.value.pathPoints.isEmpty())
+        coEvery { repository.getRunPath(1) } returns path
+        vm.onAction(RunDetailAction.OnRetryLoad)
+        assertFalse(vm.state.value.pathFailed)
+        assertEquals(path, vm.state.value.pathPoints)
+    }
+
+    @Test
+    fun failedDeleteKeepsDetailsAndRequiresNewConfirmation() = runTest {
+        coEvery { repository.getRunById(1) } returns run
+        coEvery { repository.getRunPath(1) } returns path
+        coEvery { repository.deleteRun(run) } throws java.io.IOException()
+        val vm = createViewModel()
+        vm.event.test {
+            vm.onAction(RunDetailAction.OnDeleteClick)
+            vm.onAction(RunDetailAction.OnDeleteConfirm)
+            vm.onAction(RunDetailAction.OnDeleteConfirm)
+            coVerify(exactly = 1) { repository.deleteRun(run) }
+            assertTrue(vm.state.value.deleteFailed)
+            assertFalse(vm.state.value.deleting)
+            assertEquals(run, vm.state.value.run)
+            expectNoEvents()
+        }
+    }
+
+    @Test
     fun `진입하면 기록과 경로를 불러온다`() = runTest {
         coEvery { repository.getRunById(1) } returns run
         coEvery { repository.getRunPath(1) } returns path

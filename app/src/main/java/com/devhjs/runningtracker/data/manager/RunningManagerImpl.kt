@@ -9,6 +9,8 @@ import com.devhjs.runningtracker.domain.repository.RunCheckpointRepository
 import com.devhjs.runningtracker.domain.repository.RunSessionRepository
 import com.devhjs.runningtracker.domain.tracking.RunCalculator
 import com.devhjs.runningtracker.domain.usecase.RestoreRunSessionUseCase
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -20,6 +22,7 @@ class RunningManagerImpl @Inject constructor(
     private val calculator: RunCalculator,
     private val restoreSession: RestoreRunSessionUseCase
 ) : RunningManager {
+    private val restoreMutex = Mutex()
     override val sessionState = repository.sessionState
 
     override fun toggleControlsLock() {
@@ -39,6 +42,7 @@ class RunningManagerImpl @Inject constructor(
                     sessionId = state.sessionId ?: newId,
                     startedAt = if (state.sessionId == null) now else state.startedAt,
                     status = RunStatus.RUNNING,
+                    isRecovered = false,
                     pathPoints = state.pathPoints + listOf(emptyList<RunPoint>())
                 )
             }
@@ -96,5 +100,6 @@ class RunningManagerImpl @Inject constructor(
         checkpoints.saveCurrent(sessionState.value.sessionId ?: return)
     }
 
-    override suspend fun restoreState() = restoreSession()
+    // 앱 진입과 서비스 재생성이 겹치면 먼저 시작된 복구가 끝난 뒤 상태를 확인한다.
+    override suspend fun restoreState() = restoreMutex.withLock { restoreSession() }
 }

@@ -48,4 +48,15 @@
     <string name="return_to_run">दौड़ पर वापस जाएँ</string>
     <string name="open_settings">सेटिंग खोलें</string>
     <string name="run_without_notifications">आप बिना सूचनाओं के दौड़ सकते हैं। रोकने या समाप्त करने के लिए ऐप खोलें।</string>
+    <string name="recovery_checking">अधूरी दौड़ की जाँच हो रही है…</string>
+    <string name="recovery_unavailable">पिछली दौड़ की बहाली</string>
+    <string name="recovery_archived">अपठनीय फ़ाइल अलग रखी गई है। आप नई दौड़ शुरू कर सकते हैं।</string>
+    <string name="retry_recovery">फिर से बहाल करें</string>
+    <string name="recovered_run">दौड़ बहाल · रुकी हुई</string>
+    <string name="review_recovered_run">देखें और सेव करें</string>
+    <string name="run_progress_summary">%1$s  ·  %2$s किमी</string>
+    <string name="history_load_error">दौड़ का रिकॉर्ड लोड नहीं हुआ।</string>
+    <string name="path_load_error">मार्ग लोड नहीं हुआ।</string>
+    <string name="history_delete_error">रिकॉर्ड हटाया नहीं जा सका। फिर से कोशिश करें।</string>
+    <string name="retry_load">फिर से लोड करें</string>
 </resources>

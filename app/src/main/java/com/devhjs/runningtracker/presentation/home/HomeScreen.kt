@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,11 +51,14 @@ import com.devhjs.runningtracker.presentation.designsystem.RunningDarkGrey
 import com.devhjs.runningtracker.presentation.designsystem.RunningGreen
 import com.devhjs.runningtracker.presentation.designsystem.TextGrey
 import com.devhjs.runningtracker.presentation.designsystem.TextWhite
+import com.devhjs.runningtracker.presentation.navigation.RecoveryStatus
+import com.devhjs.runningtracker.presentation.util.formatDistanceKm
 
 
 @Composable
 fun HomeScreen(
     state: HomeState = HomeState(),
+    recovery: RecoveryStatus = RecoveryStatus.READY,
     onAction: (HomeAction) -> Unit = {}
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
@@ -118,43 +122,65 @@ fun HomeScreen(
                     modifier = Modifier.padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    val checking = recovery == RecoveryStatus.CHECKING || state.status == RunStatus.RESTORING
+                    val title = when {
+                        checking -> R.string.recovery_checking
+                        recovery != RecoveryStatus.READY -> R.string.recovery_unavailable
+                        state.cleanupPending -> R.string.workout_result
+                        state.recovered -> R.string.recovered_run
+                        state.status == RunStatus.RUNNING -> R.string.run_active
+                        state.status == RunStatus.PAUSED -> R.string.paused
+                        state.status == RunStatus.FINISHED -> R.string.workout_result
+                        else -> R.string.home_title
+                    }
                     Text(
-                        text = stringResource(when (state.status) {
-                            RunStatus.IDLE -> R.string.home_title
-                            RunStatus.RUNNING -> R.string.run_active
-                            RunStatus.PAUSED -> R.string.paused
-                            RunStatus.FINISHED -> R.string.workout_result
-                            RunStatus.RESTORING -> R.string.processing_run
-                        }),
+                        text = stringResource(title),
                         color = TextWhite,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .align(Alignment.Start)
-                            .padding(bottom = 8.dp)
+                        modifier = Modifier.align(Alignment.Start).padding(bottom = 8.dp)
                     )
-                     Text(
-                        text = if (state.hasSession) {
-                            TimeUtils.getFormattedStopWatchTime(state.elapsedSeconds * 1000)
-                        } else stringResource(R.string.home_subtitle),
-                        color = TextGrey,
-                        fontSize = 14.sp,
-                        modifier = Modifier
-                            .align(Alignment.Start)
-                            .padding(bottom = 24.dp)
-                    )
-
+                    val description = when {
+                        checking -> null
+                        recovery == RecoveryStatus.RETRY -> stringResource(R.string.checkpoint_restore_error)
+                        recovery == RecoveryStatus.ARCHIVED -> stringResource(R.string.recovery_archived)
+                        state.cleanupPending -> stringResource(R.string.saved_cleanup_failed)
+                        state.hasSession -> stringResource(
+                            R.string.run_progress_summary,
+                            TimeUtils.getFormattedStopWatchTime(state.elapsedSeconds * 1000),
+                            formatDistanceKm(state.distanceInMeters, fractionDigits = 2)
+                        )
+                        else -> stringResource(R.string.home_subtitle)
+                    }
+                    if (description != null) {
+                        Text(
+                            text = description,
+                            color = TextGrey,
+                            fontSize = 14.sp,
+                            modifier = Modifier.align(Alignment.Start).padding(bottom = 16.dp)
+                        )
+                    }
+                    val label = when {
+                        checking -> R.string.processing_run
+                        recovery == RecoveryStatus.RETRY -> R.string.retry_recovery
+                        recovery == RecoveryStatus.ARCHIVED -> android.R.string.ok
+                        state.cleanupPending || state.status == RunStatus.FINISHED -> R.string.workout_result
+                        state.hasSession -> R.string.return_to_run
+                        else -> R.string.start_workout
+                    }
                     PrimaryButton(
-                        text = stringResource(when (state.status) {
-                            RunStatus.IDLE -> R.string.start_workout
-                            RunStatus.FINISHED -> R.string.workout_result
-                            else -> R.string.return_to_run
-                        }),
-                        onClick = {
-                            onAction(HomeAction.OnStartClick)
-                        }
+                        text = stringResource(label),
+                        enabled = !checking,
+                        onClick = { onAction(HomeAction.OnStartClick) }
                     )
-                    
+                    if (state.recovered && !state.cleanupPending && recovery == RecoveryStatus.READY) {
+                        TextButton(
+                            onClick = { onAction(HomeAction.OnReviewClick) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.review_recovered_run), color = TextWhite)
+                        }
+                    }
                     Spacer(modifier = Modifier.height(16.dp))
 
                     OutlinedButton(

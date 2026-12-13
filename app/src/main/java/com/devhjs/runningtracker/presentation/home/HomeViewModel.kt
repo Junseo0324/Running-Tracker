@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.devhjs.runningtracker.domain.location.LocationClient
 import com.devhjs.runningtracker.domain.manager.RunningManager
+import com.devhjs.runningtracker.domain.model.RunResultPhase
 import com.devhjs.runningtracker.domain.model.RunStatus
 import com.devhjs.runningtracker.presentation.navigation.Screen
 import com.devhjs.runningtracker.presentation.util.toLatLng
@@ -36,6 +37,9 @@ class HomeViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         status = session.status,
+                        recovered = session.isRecovered && session.status == RunStatus.PAUSED,
+                        cleanupPending = session.resultPhase == RunResultPhase.SAVED_PENDING_CLEANUP,
+                        distanceInMeters = session.stats.distanceInMeters,
                         elapsedSeconds = session.durationInMillis / 1000,
                         isGpsEnabled = session.isGpsEnabled
                     )
@@ -57,10 +61,19 @@ class HomeViewModel @Inject constructor(
             }
             HomeAction.OnStartClick -> {
                 viewModelScope.launch {
-                    val route = if (runningManager.sessionState.value.status == RunStatus.FINISHED) {
+                    val session = runningManager.sessionState.value
+                    if (session.status == RunStatus.RESTORING) return@launch
+                    val route = if (session.status == RunStatus.FINISHED ||
+                        session.resultPhase == RunResultPhase.SAVED_PENDING_CLEANUP) {
                         Screen.ResultScreen.route
                     } else Screen.RunScreen.route
                     _event.emit(HomeEvent.Navigate(route))
+                }
+            }
+            HomeAction.OnReviewClick -> {
+                val session = runningManager.sessionState.value
+                if (session.isRecovered && session.canFinish) {
+                    viewModelScope.launch { _event.emit(HomeEvent.Navigate(Screen.ResultScreen.route)) }
                 }
             }
             HomeAction.OnHistoryClick -> {

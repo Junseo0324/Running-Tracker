@@ -4,6 +4,7 @@ import android.content.Context
 import com.devhjs.runningtracker.data.local.TempRunState
 import com.devhjs.runningtracker.data.mapper.toDomain
 import com.devhjs.runningtracker.data.mapper.toTempRunState
+import com.devhjs.runningtracker.domain.datasource.ArchivedCheckpointException
 import com.devhjs.runningtracker.domain.datasource.TempRunDataSource
 import com.devhjs.runningtracker.domain.model.RunCheckpoint
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -42,7 +43,7 @@ class TempRunDataSourceImpl @Inject constructor(
                 throw IOException("Cannot preserve unreadable checkpoint")
             }
             // 직렬화 예외 메시지에 포함될 수 있는 위치 정보는 로그에 남기지 않는다.
-            throw IOException("Unreadable checkpoint preserved")
+            throw ArchivedCheckpointException()
         }
     }
 

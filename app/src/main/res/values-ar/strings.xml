@@ -48,4 +48,15 @@
     <string name="return_to_run">العودة إلى الجري</string>
     <string name="open_settings">فتح الإعدادات</string>
     <string name="run_without_notifications">يمكنك الجري دون إشعارات. افتح التطبيق لإيقاف الجري مؤقتًا أو إنهائه.</string>
+    <string name="recovery_checking">جارٍ البحث عن جولة غير مكتملة…</string>
+    <string name="recovery_unavailable">استعادة الجولة السابقة</string>
+    <string name="recovery_archived">تم الاحتفاظ بالملف غير المقروء بشكل منفصل. يمكنك بدء جولة جديدة.</string>
+    <string name="retry_recovery">إعادة محاولة الاستعادة</string>
+    <string name="recovered_run">تمت الاستعادة · متوقفة مؤقتًا</string>
+    <string name="review_recovered_run">مراجعة وحفظ</string>
+    <string name="run_progress_summary">%1$s  ·  %2$s كم</string>
+    <string name="history_load_error">تعذر تحميل بيانات الجري.</string>
+    <string name="path_load_error">تعذر تحميل المسار.</string>
+    <string name="history_delete_error">تعذر حذف الجولة. حاول مرة أخرى.</string>
+    <string name="retry_load">إعادة المحاولة</string>
 </resources>

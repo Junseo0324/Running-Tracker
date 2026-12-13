@@ -7,15 +7,19 @@ import com.devhjs.runningtracker.domain.affiliate.CoupangRecommender
 import com.devhjs.runningtracker.domain.region.CountryProvider
 import com.devhjs.runningtracker.domain.repository.MainRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
 class RunHistoryViewModel @Inject constructor(
@@ -32,24 +36,34 @@ class RunHistoryViewModel @Inject constructor(
     val event = _event.asSharedFlow()
 
     init {
-        mainRepository.getHistorySummaries().onEach { runs ->
-            val totalDistance = runs.sumOf { it.distanceInMeters.toLong() }
-            _state.update {
-                it.copy(
-                    runs = runs,
-                    isLoaded = true,
-                    coupangRecommendations = CoupangRecommender.forHistory(
-                        totalDistance, countryCode, ::defaultCoupangLink
+        load()
+    }
+
+    private fun load() {
+        _state.update { it.copy(loadFailed = false) }
+        flow { emitAll(mainRepository.getHistorySummaries()) }
+            .catch { error ->
+                if (error !is Exception || error is CancellationException) throw error
+                _state.update { it.copy(loadFailed = true) }
+            }.onEach { runs ->
+                val totalDistance = runs.sumOf { it.distanceInMeters.toLong() }
+                _state.update {
+                    it.copy(
+                        runs = runs,
+                        isLoaded = true,
+                        coupangRecommendations = CoupangRecommender.forHistory(
+                            totalDistance, countryCode, ::defaultCoupangLink
+                        )
                     )
-                )
-            }
-        }.launchIn(viewModelScope)
+                }
+            }.launchIn(viewModelScope)
     }
 
     suspend fun loadThumbnail(id: Int): ByteArray? = mainRepository.getThumbnail(id)
 
     fun onAction(action: RunHistoryAction) {
         when (action) {
+            RunHistoryAction.OnRetryLoad -> if (state.value.loadFailed) load()
             RunHistoryAction.OnBackClick -> {
                 viewModelScope.launch {
                     _event.emit(RunHistoryEvent.NavigateUp)

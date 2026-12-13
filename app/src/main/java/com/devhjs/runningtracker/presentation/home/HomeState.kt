@@ -11,7 +11,10 @@ data class HomeState(
     val isLocationLoading: Boolean = false,
     val isGpsEnabled: Boolean = true,
     val status: RunStatus = RunStatus.IDLE,
-    val elapsedSeconds: Long = 0
+    val elapsedSeconds: Long = 0,
+    val distanceInMeters: Float = 0f,
+    val recovered: Boolean = false,
+    val cleanupPending: Boolean = false
 ) {
     val hasSession get() = status != RunStatus.IDLE
 }

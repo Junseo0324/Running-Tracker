@@ -39,6 +39,7 @@ class RestoreRunSessionUseCase(
                     sessionId = saved.sessionId ?: token,
                     startedAt = saved.startedAt,
                     status = RunStatus.PAUSED,
+                    isRecovered = true,
                     stats = stats,
                     pathPoints = saved.pathPoints
                 )

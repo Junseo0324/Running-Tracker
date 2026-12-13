@@ -51,4 +51,15 @@
     <string name="return_to_run">Back to run</string>
     <string name="open_settings">Open settings</string>
     <string name="run_without_notifications">You can run without notifications. Return to the app to pause or finish.</string>
+    <string name="recovery_checking">Checking for an unfinished run…</string>
+    <string name="recovery_unavailable">Run recovery</string>
+    <string name="recovery_archived">The unreadable file was kept separately. You can start a new run.</string>
+    <string name="retry_recovery">Retry recovery</string>
+    <string name="recovered_run">Recovered run · Paused</string>
+    <string name="review_recovered_run">Review and save</string>
+    <string name="run_progress_summary">%1$s  ·  %2$s km</string>
+    <string name="history_load_error">Could not load run data.</string>
+    <string name="path_load_error">Could not load the route.</string>
+    <string name="history_delete_error">Could not delete this run. Please try again.</string>
+    <string name="retry_load">Retry</string>
 </resources>

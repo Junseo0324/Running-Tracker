@@ -48,4 +48,15 @@
     <string name="return_to_run">ランニングに戻る</string>
     <string name="open_settings">設定を開く</string>
     <string name="run_without_notifications">通知なしでも走れます。一時停止や終了はアプリで行ってください。</string>
+    <string name="recovery_checking">未保存のランニングを確認中…</string>
+    <string name="recovery_unavailable">前回のランニングを復元</string>
+    <string name="recovery_archived">読み取れない記録は別に保管しました。新しいランニングを開始できます。</string>
+    <string name="retry_recovery">復元を再試行</string>
+    <string name="recovered_run">復元済み · 一時停止中</string>
+    <string name="review_recovered_run">記録を確認して保存</string>
+    <string name="run_progress_summary">%1$s  ·  %2$s km</string>
+    <string name="history_load_error">記録を読み込めませんでした。</string>
+    <string name="path_load_error">ルートを読み込めませんでした。</string>
+    <string name="history_delete_error">削除できませんでした。もう一度お試しください。</string>
+    <string name="retry_load">再読み込み</string>
 </resources>

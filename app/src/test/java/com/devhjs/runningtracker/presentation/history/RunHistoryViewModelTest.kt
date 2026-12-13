@@ -22,6 +22,28 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class RunHistoryViewModelTest {
     @Test
+    fun failedHistoryQueryCanBeRetried() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        try {
+            val repository = mockk<MainRepository>()
+            val country = mockk<CountryProvider>()
+            every { country.currentCountryCode() } returns "US"
+            every { repository.getHistorySummaries() } returns kotlinx.coroutines.flow.flow {
+                throw java.io.IOException()
+            }
+            val vm = RunHistoryViewModel(repository, country)
+            assertTrue(vm.state.value.loadFailed)
+            assertTrue(!vm.state.value.isLoaded)
+            every { repository.getHistorySummaries() } returns flowOf(emptyList())
+            vm.onAction(RunHistoryAction.OnRetryLoad)
+            assertTrue(!vm.state.value.loadFailed)
+            assertTrue(vm.state.value.isLoaded)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun historyLoadsOnlyRequestedThumbnail() = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         try {

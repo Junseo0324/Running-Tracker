@@ -3,6 +3,7 @@ package com.devhjs.runningtracker.presentation.run
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.devhjs.runningtracker.domain.manager.RunningManager
+import com.devhjs.runningtracker.domain.model.RunResultPhase
 import com.devhjs.runningtracker.presentation.navigation.Screen
 import com.devhjs.runningtracker.presentation.util.toLatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -34,6 +35,7 @@ class RunViewModel @Inject constructor(
                         isTracking = session.isTracking,
                         isLocked = session.controlsLocked,
                         canFinish = session.canFinish,
+                        cleanupPending = session.resultPhase == RunResultPhase.SAVED_PENDING_CLEANUP,
                         isGpsEnabled = session.isGpsEnabled,
                         pathPoints = session.pathPoints,
                         currentLocation = session.pathPoints.lastOrNull()?.lastOrNull()?.toLatLng(),
@@ -53,6 +55,7 @@ class RunViewModel @Inject constructor(
                 runningManager.toggleControlsLock()
             }
             RunAction.OnResume -> {
+                if (runningManager.sessionState.value.resultPhase != RunResultPhase.READY) return
                 viewModelScope.launch {
                     _event.emit(RunEvent.StartOrResume)
                 }
@@ -66,7 +69,9 @@ class RunViewModel @Inject constructor(
             RunAction.OnFinish -> {
                 if (!runningManager.sessionState.value.canFinish) return
                 viewModelScope.launch {
-                    _event.emit(RunEvent.Finish)
+                    if (runningManager.sessionState.value.resultPhase == RunResultPhase.READY) {
+                        _event.emit(RunEvent.Finish)
+                    }
                     _event.emit(RunEvent.Navigate(Screen.ResultScreen.route))
                 }
             }

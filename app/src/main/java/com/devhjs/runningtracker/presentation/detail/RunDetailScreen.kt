@@ -88,6 +88,7 @@ fun RunDetailScreen(
                 )
                 if (state.run != null) {
                     IconButton(
+                        enabled = !state.deleting,
                         onClick = { onAction(RunDetailAction.OnDeleteClick) },
                         modifier = Modifier.align(Alignment.CenterEnd)
                     ) {
@@ -96,6 +97,18 @@ fun RunDetailScreen(
                 }
             }
 
+            if (state.deleteFailed) {
+                Text(stringResource(R.string.history_delete_error), color = TextWhite)
+            }
+            if (state.loadFailed || state.pathFailed) {
+                Text(
+                    stringResource(if (state.pathFailed) R.string.path_load_error else R.string.history_load_error),
+                    color = TextWhite
+                )
+                TextButton(onClick = { onAction(RunDetailAction.OnRetryLoad) }) {
+                    Text(stringResource(R.string.retry_load), color = TextWhite)
+                }
+            }
             val run = state.run
             when {
                 run != null -> {

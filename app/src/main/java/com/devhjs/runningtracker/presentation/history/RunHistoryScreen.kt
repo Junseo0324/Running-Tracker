@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,6 +78,14 @@ fun RunHistoryScreen(
             contentPadding = PaddingValues(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (state.loadFailed) {
+                item {
+                    Text(stringResource(R.string.history_load_error), color = TextWhite)
+                    TextButton(onClick = { onAction(RunHistoryAction.OnRetryLoad) }) {
+                        Text(stringResource(R.string.retry_load), color = TextWhite)
+                    }
+                }
+            }
             if (state.coupangRecommendations.isNotEmpty()) {
                 item {
                     CoupangPartnersRow(

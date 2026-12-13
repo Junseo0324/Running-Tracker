@@ -9,6 +9,7 @@ import com.devhjs.runningtracker.domain.region.CountryProvider
 import com.devhjs.runningtracker.domain.repository.MainRepository
 import com.devhjs.runningtracker.presentation.navigation.Screen
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -33,14 +34,33 @@ class RunDetailViewModel @Inject constructor(
     val event = _event.asSharedFlow()
 
     init {
+        load()
+    }
+
+    private fun load() {
+        _state.update { it.copy(loadFailed = false, pathFailed = false) }
         viewModelScope.launch {
-            // 목록과 달리 여기서는 기록 한 건과 그 경로만 읽는다.
-            val run = mainRepository.getRunById(runId)
-            val pathPoints = if (run != null) mainRepository.getRunPath(runId) else emptyList()
+            val run = try {
+                mainRepository.getRunById(runId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _state.update { it.copy(loadFailed = true) }
+                return@launch
+            }
+            // 경로 한 건이 손상돼도 통계와 저장된 이미지에는 접근할 수 있다.
+            val path = try {
+                if (run != null) mainRepository.getRunPath(runId) else emptyList()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
             _state.update {
                 it.copy(
                     run = run,
-                    pathPoints = pathPoints,
+                    pathPoints = path.orEmpty(),
+                    pathFailed = path == null,
                     isLoaded = true,
                     coupangRecommendation = run?.let { r ->
                         CoupangRecommender.forRun(
@@ -54,20 +74,32 @@ class RunDetailViewModel @Inject constructor(
 
     fun onAction(action: RunDetailAction) {
         when (action) {
+            RunDetailAction.OnRetryLoad -> if (state.value.loadFailed || state.value.pathFailed) load()
             RunDetailAction.OnBackClick -> {
                 viewModelScope.launch { _event.emit(RunDetailEvent.NavigateUp) }
             }
             RunDetailAction.OnDeleteClick -> {
-                _state.update { it.copy(showDeleteDialog = true) }
+                if (state.value.run != null && !state.value.deleting) {
+                    _state.update { it.copy(showDeleteDialog = true, deleteFailed = false) }
+                }
             }
             RunDetailAction.OnDeleteDismiss -> {
                 _state.update { it.copy(showDeleteDialog = false) }
             }
             RunDetailAction.OnDeleteConfirm -> {
-                val run = _state.value.run ?: return
-                _state.update { it.copy(showDeleteDialog = false) }
+                val current = state.value
+                val run = current.run ?: return
+                if (!current.showDeleteDialog || current.deleting) return
+                _state.update { it.copy(showDeleteDialog = false, deleting = true) }
                 viewModelScope.launch {
-                    mainRepository.deleteRun(run)
+                    try {
+                        mainRepository.deleteRun(run)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        _state.update { it.copy(deleting = false, deleteFailed = true) }
+                        return@launch
+                    }
                     _event.emit(RunDetailEvent.NavigateUp)
                 }
             }

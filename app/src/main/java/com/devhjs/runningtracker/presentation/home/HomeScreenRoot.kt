@@ -21,12 +21,16 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.devhjs.runningtracker.R
 import com.devhjs.runningtracker.core.util.LocationUtils
+import com.devhjs.runningtracker.presentation.navigation.RecoveryStatus
 import com.devhjs.runningtracker.presentation.util.LocationSettingsDialog
 import com.devhjs.runningtracker.presentation.util.SystemBarIcons
 import com.devhjs.runningtracker.presentation.util.checkLocationEnabled
 
 @Composable
 fun HomeScreenRoot(
+    recovery: RecoveryStatus,
+    onRetry: () -> Unit,
+    onAcknowledge: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
     onNavigate: (String) -> Unit
 ) {
@@ -73,8 +77,12 @@ fun HomeScreenRoot(
 
     if (showSettings) LocationSettingsDialog { showSettings = false }
 
-    HomeScreen(state = state) { action ->
+    HomeScreen(state = state, recovery = recovery) { action ->
         when {
+            action == HomeAction.OnHistoryClick -> viewModel.onAction(action)
+            recovery == RecoveryStatus.CHECKING -> Unit
+            recovery == RecoveryStatus.RETRY -> onRetry()
+            recovery == RecoveryStatus.ARCHIVED -> onAcknowledge()
             action != HomeAction.OnStartClick || state.hasSession -> viewModel.onAction(action)
             !context.checkLocationEnabled() -> Unit
             LocationUtils.hasLocationPermissions(context) -> openPreparation()

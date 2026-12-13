@@ -48,4 +48,15 @@
     <string name="return_to_run">운동으로 돌아가기</string>
     <string name="open_settings">설정 열기</string>
     <string name="run_without_notifications">알림 없이도 운동할 수 있어요. 일시정지나 종료는 앱에서 해 주세요.</string>
+    <string name="recovery_checking">이전 운동을 확인하고 있어요</string>
+    <string name="recovery_unavailable">이전 운동 복구</string>
+    <string name="recovery_archived">읽을 수 없는 임시 기록을 별도로 보관했어요. 새 운동을 시작할 수 있어요.</string>
+    <string name="retry_recovery">복구 다시 시도</string>
+    <string name="recovered_run">이전 운동 복구됨 · 일시정지</string>
+    <string name="review_recovered_run">기록 확인하고 저장하기</string>
+    <string name="run_progress_summary">%1$s  ·  %2$s km</string>
+    <string name="history_load_error">운동 기록을 불러오지 못했어요.</string>
+    <string name="path_load_error">운동 경로를 불러오지 못했어요.</string>
+    <string name="history_delete_error">기록을 삭제하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="retry_load">다시 불러오기</string>
 </resources>
