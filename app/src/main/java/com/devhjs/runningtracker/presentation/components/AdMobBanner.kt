@@ -1,16 +1,22 @@
 package com.devhjs.runningtracker.presentation.components
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.devhjs.runningtracker.BuildConfig
+import com.devhjs.runningtracker.presentation.util.AdHelper
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
@@ -32,6 +38,15 @@ fun AdMobBanner(
 ) {
     // 스토어 스크린샷 촬영용 디버그 빌드에서는 광고를 그리지 않는다.
     if (BuildConfig.SCREENSHOT_MODE) return
+
+    // AdView 생성 자체도 SDK를 호출하므로 준비되기 전에는 생성하지 않는다.
+    // SDK 준비 중과 실제 광고 수신 전에도 AdSize.BANNER 영역을 유지한다.
+    val bannerModifier = modifier.fillMaxWidth().height(50.dp)
+    val ready by AdHelper.ready.collectAsStateWithLifecycle()
+    if (!ready) {
+        Spacer(bannerModifier)
+        return
+    }
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -62,7 +77,7 @@ fun AdMobBanner(
     }
 
     AndroidView(
-        modifier = modifier.fillMaxWidth(),
+        modifier = bannerModifier,
         factory = { adView }
     )
 }

@@ -3,7 +3,6 @@ package com.devhjs.runningtracker.presentation
 import android.app.Application
 import com.devhjs.runningtracker.BuildConfig
 import com.devhjs.runningtracker.presentation.util.AdHelper
-import com.google.android.gms.ads.MobileAds
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,11 +22,9 @@ class RunningApp : Application() {
             Timber.plant(Timber.DebugTree())
         }
 
-        // MobileAds 초기화는 디스크 I/O 를 동반하므로 메인 스레드에서 하지 않는다.
-        // Activity 가 아닌 application context 로 초기화해 Activity 참조를 남기지 않는다.
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            MobileAds.initialize(this@RunningApp) {
-                AdHelper.loadInterstitial(this@RunningApp)
+        if (!BuildConfig.SCREENSHOT_MODE) {
+            CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+                AdHelper.initialize(this@RunningApp)
             }
         }
     }

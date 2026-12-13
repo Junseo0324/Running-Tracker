@@ -10,6 +10,7 @@ import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import kotlinx.coroutines.flow.first
@@ -18,6 +19,17 @@ import timber.log.Timber
 val Context.dataStore by preferencesDataStore(name = "ad_prefs_datastore")
 
 object AdHelper {
+    private val sdk = AdSdkGate()
+    val ready = sdk.ready
+
+    suspend fun initialize(context: Context) {
+        sdk.initialize(
+            start = { complete -> MobileAds.initialize(context.applicationContext) { complete() } },
+            onFailure = { Timber.e(it, "광고 SDK 초기화 실패") }
+        )
+        if (ready.value) loadInterstitial(context)
+    }
+
     private var interstitialAd: InterstitialAd? = null
     private var isAdLoading = false
 
@@ -28,8 +40,8 @@ object AdHelper {
      * 광고가 표시될 때까지(끝내 표시되지 않으면 영원히) 그 Activity 가 붙잡힌다.
      * 표시에는 Activity 가 필요하지만 로드에는 필요 없으므로 applicationContext 를 쓴다.
      */
-    fun loadInterstitial(context: Context) {
-        if (interstitialAd != null || isAdLoading) return
+    private fun loadInterstitial(context: Context) {
+        if (!ready.value || interstitialAd != null || isAdLoading) return
 
         isAdLoading = true
         val adRequest = AdRequest.Builder().build()
@@ -55,7 +67,7 @@ object AdHelper {
     }
 
     fun showInterstitial(context: Context, onAdDismissed: () -> Unit = {}) {
-        if (BuildConfig.SCREENSHOT_MODE) {
+        if (BuildConfig.SCREENSHOT_MODE || !ready.value) {
             onAdDismissed()
             return
         }
