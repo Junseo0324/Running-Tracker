@@ -23,7 +23,9 @@ import javax.inject.Inject
 class TrackingNotification @Inject constructor(private val service: Service) {
     private val manager = service.getSystemService(NotificationManager::class.java)
     private val builder by lazy {
-        val intent = Intent(service, MainActivity::class.java).setAction(ACTION_SHOW_TRACKING_FRAGMENT)
+        val intent = Intent(service, MainActivity::class.java)
+            .setAction(ACTION_SHOW_TRACKING_FRAGMENT)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val openRun = PendingIntent.getActivity(
             service, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

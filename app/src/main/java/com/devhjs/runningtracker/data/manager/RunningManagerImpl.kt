@@ -22,6 +22,12 @@ class RunningManagerImpl @Inject constructor(
 ) : RunningManager {
     override val sessionState = repository.sessionState
 
+    override fun toggleControlsLock() {
+        repository.update { state ->
+            if (state.isTracking) state.copy(controlsLocked = !state.controlsLocked) else state
+        }
+    }
+
     override suspend fun startResumeRun() {
         val newId = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
@@ -51,6 +57,7 @@ class RunningManagerImpl @Inject constructor(
             val duration = maxOf(state.durationInMillis, elapsedMillis ?: 0L)
             state.copy(
                 status = target,
+                controlsLocked = false,
                 stats = state.stats.copy(durationInMillis = duration)
             )
         }

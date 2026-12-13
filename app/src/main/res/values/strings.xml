@@ -47,4 +47,8 @@
     <string name="discard_failed">Could not discard this run. Try again.</string>
     <string name="processing_run">Processing…</string>
     <string name="retry_cleanup">Retry cleanup</string>
+    <string name="run_active">Run in progress</string>
+    <string name="return_to_run">Back to run</string>
+    <string name="open_settings">Open settings</string>
+    <string name="run_without_notifications">You can run without notifications. Return to the app to pause or finish.</string>
 </resources>

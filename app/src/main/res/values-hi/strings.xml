@@ -44,4 +44,8 @@
     <string name="discard_failed">दौड़ नहीं हटाई जा सकी। फिर कोशिश करें।</string>
     <string name="processing_run">प्रक्रिया जारी है…</string>
     <string name="retry_cleanup">अस्थायी कॉपी फिर से हटाएँ</string>
+    <string name="run_active">दौड़ जारी है</string>
+    <string name="return_to_run">दौड़ पर वापस जाएँ</string>
+    <string name="open_settings">सेटिंग खोलें</string>
+    <string name="run_without_notifications">आप बिना सूचनाओं के दौड़ सकते हैं। रोकने या समाप्त करने के लिए ऐप खोलें।</string>
 </resources>

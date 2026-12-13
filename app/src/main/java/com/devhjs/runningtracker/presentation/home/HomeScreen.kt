@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.GpsOff
@@ -37,6 +39,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devhjs.runningtracker.R
+import com.devhjs.runningtracker.core.util.TimeUtils
+import com.devhjs.runningtracker.domain.model.RunStatus
 import com.devhjs.runningtracker.presentation.components.AdMobBanner
 import com.devhjs.runningtracker.presentation.components.FullScreenMap
 import com.devhjs.runningtracker.presentation.components.PrimaryButton
@@ -67,6 +71,7 @@ fun HomeScreen(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
             if(state.isPermissionGranted) {
@@ -114,7 +119,13 @@ fun HomeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = stringResource(R.string.home_title),
+                        text = stringResource(when (state.status) {
+                            RunStatus.IDLE -> R.string.home_title
+                            RunStatus.RUNNING -> R.string.run_active
+                            RunStatus.PAUSED -> R.string.paused
+                            RunStatus.FINISHED -> R.string.workout_result
+                            RunStatus.RESTORING -> R.string.processing_run
+                        }),
                         color = TextWhite,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -123,7 +134,9 @@ fun HomeScreen(
                             .padding(bottom = 8.dp)
                     )
                      Text(
-                        text = stringResource(R.string.home_subtitle),
+                        text = if (state.hasSession) {
+                            TimeUtils.getFormattedStopWatchTime(state.elapsedSeconds * 1000)
+                        } else stringResource(R.string.home_subtitle),
                         color = TextGrey,
                         fontSize = 14.sp,
                         modifier = Modifier
@@ -132,7 +145,11 @@ fun HomeScreen(
                     )
 
                     PrimaryButton(
-                        text = stringResource(R.string.start_workout),
+                        text = stringResource(when (state.status) {
+                            RunStatus.IDLE -> R.string.start_workout
+                            RunStatus.FINISHED -> R.string.workout_result
+                            else -> R.string.return_to_run
+                        }),
                         onClick = {
                             onAction(HomeAction.OnStartClick)
                         }

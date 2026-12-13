@@ -32,6 +32,7 @@ class RunViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         isTracking = session.isTracking,
+                        isLocked = session.controlsLocked,
                         canFinish = session.canFinish,
                         isGpsEnabled = session.isGpsEnabled,
                         pathPoints = session.pathPoints,
@@ -49,7 +50,7 @@ class RunViewModel @Inject constructor(
     fun onAction(action: RunAction) {
         when(action) {
             RunAction.OnToggleLock -> {
-                _state.update { it.copy(isLocked = !it.isLocked) }
+                runningManager.toggleControlsLock()
             }
             RunAction.OnResume -> {
                 viewModelScope.launch {
@@ -57,6 +58,7 @@ class RunViewModel @Inject constructor(
                 }
             }
             RunAction.OnPause -> {
+                if (runningManager.sessionState.value.controlsLocked) return
                 viewModelScope.launch {
                     _event.emit(RunEvent.Pause)
                 }

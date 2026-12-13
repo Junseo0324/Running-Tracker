@@ -4,16 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.devhjs.runningtracker.domain.location.LocationClient
 import com.devhjs.runningtracker.domain.manager.RunningManager
+import com.devhjs.runningtracker.domain.model.RunStatus
 import com.devhjs.runningtracker.presentation.navigation.Screen
 import com.devhjs.runningtracker.presentation.util.toLatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -32,24 +32,35 @@ class HomeViewModel @Inject constructor(
     
     init {
         viewModelScope.launch {
-            runningManager.sessionState
-                .map { it.isGpsEnabled }
-                .distinctUntilChanged()
-                .collect { enabled -> _state.update { it.copy(isGpsEnabled = enabled) } }
+            runningManager.sessionState.collect { session ->
+                _state.update {
+                    it.copy(
+                        status = session.status,
+                        elapsedSeconds = session.durationInMillis / 1000,
+                        isGpsEnabled = session.isGpsEnabled
+                    )
+                }
+            }
         }
     }
 
     fun onAction(action: HomeAction) {
         when(action) {
             is HomeAction.OnPermissionsResult -> {
-                _state.update { it.copy(isPermissionGranted = action.isGranted) }
-                if(action.isGranted) {
+                if (action.isGranted) {
+                    _state.update { it.copy(isPermissionGranted = true) }
                     fetchCurrentLocation()
+                } else {
+                    locationJob?.cancel()
+                    _state.update { it.copy(isPermissionGranted = false, isLocationLoading = false, currentLocation = null) }
                 }
             }
             HomeAction.OnStartClick -> {
                 viewModelScope.launch {
-                    _event.emit(HomeEvent.Navigate(Screen.RunScreen.route))
+                    val route = if (runningManager.sessionState.value.status == RunStatus.FINISHED) {
+                        Screen.ResultScreen.route
+                    } else Screen.RunScreen.route
+                    _event.emit(HomeEvent.Navigate(route))
                 }
             }
             HomeAction.OnHistoryClick -> {
@@ -85,6 +96,8 @@ class HomeViewModel @Inject constructor(
                         )
                     }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                  _state.update { it.copy(isLocationLoading = false) }
             }

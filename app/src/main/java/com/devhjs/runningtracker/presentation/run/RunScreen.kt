@@ -1,6 +1,7 @@
 package com.devhjs.runningtracker.presentation.run
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -19,8 +20,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
@@ -37,13 +40,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -58,6 +67,8 @@ import com.devhjs.runningtracker.presentation.components.StatusBarScrim
 import com.devhjs.runningtracker.presentation.designsystem.RunningBlack
 import com.devhjs.runningtracker.presentation.designsystem.RunningGreen
 import com.devhjs.runningtracker.presentation.designsystem.TextWhite
+import com.devhjs.runningtracker.presentation.util.LocationSettingsDialog
+import com.devhjs.runningtracker.presentation.util.checkLocationEnabled
 import com.devhjs.runningtracker.presentation.util.formatDistanceKm
 import com.devhjs.runningtracker.presentation.util.ltrIsolate
 import com.devhjs.runningtracker.presentation.util.toMapSegments
@@ -69,13 +80,17 @@ import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
 
 @Composable
-
 fun RunScreen(
     state: RunState= RunState(),
     onAction: (RunAction) -> Unit= {},
     cameraPositionState: CameraPositionState = rememberCameraPositionState()
 ) {
     val context = LocalContext.current
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    if (showSettings) LocationSettingsDialog { showSettings = false }
+    BackHandler(enabled = state.isLocked) {
+        Toast.makeText(context, R.string.hold_to_unlock, Toast.LENGTH_SHORT).show()
+    }
     val mapSegments = remember(state.pathPoints) { state.pathPoints.toMapSegments() }
     val hasLocationPermission = LocationUtils.hasLocationPermissions(context)
 
@@ -101,7 +116,7 @@ fun RunScreen(
 
         StatusBarScrim(modifier = Modifier.align(Alignment.TopCenter))
 
-        if (!state.isTracking && state.curTimeInMillis > 0L) {
+        if (state.canFinish) {
              Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -128,6 +143,7 @@ fun RunScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .weight(1f, fill = false)
                     .padding(top = 32.dp),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = RunningBlack.copy(alpha = 0.85f))
@@ -135,6 +151,7 @@ fun RunScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
                         .padding(vertical = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -206,6 +223,12 @@ fun RunScreen(
                             .fillMaxWidth()
                             .height(56.dp)
                             .background(RunningBlack.copy(alpha=0.9f), RoundedCornerShape(100.dp))
+                            .semantics(mergeDescendants = true) {
+                                onLongClick {
+                                    onAction(RunAction.OnToggleLock)
+                                    true
+                                }
+                            }
                             .pointerInput(Unit) {
                                 detectTapGestures(
                                     onLongPress = { onAction(RunAction.OnToggleLock) }
@@ -225,14 +248,10 @@ fun RunScreen(
                     ) {
                         Button(
                             onClick = {
-                                if (LocationUtils.hasLocationPermissions(context)) {
+                                if (!LocationUtils.hasLocationPermissions(context)) {
+                                    showSettings = true
+                                } else if (context.checkLocationEnabled()) {
                                     onAction(RunAction.OnResume)
-                                } else {
-                                    Toast.makeText(
-                                        context,
-                                        R.string.location_permission_required,
-                                        Toast.LENGTH_SHORT
-                                    ).show()
                                 }
                             },
                              modifier = Modifier
@@ -246,7 +265,7 @@ fun RunScreen(
                                  Icon(Icons.Default.PlayArrow, contentDescription = null, tint = RunningBlack)
                                  Spacer(modifier = Modifier.width(8.dp))
                                  Text(
-                                     text = stringResource(if (state.curTimeInMillis > 0L) R.string.resume else R.string.start), 
+                                     text = stringResource(if (state.canFinish) R.string.resume else R.string.start),
                                      color = RunningBlack, 
                                      fontSize = 18.sp, 
                                      fontWeight = FontWeight.Bold

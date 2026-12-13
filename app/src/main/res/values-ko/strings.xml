@@ -44,4 +44,8 @@
     <string name="discard_failed">운동 기록을 버리지 못했어요. 다시 시도해 주세요.</string>
     <string name="processing_run">처리 중…</string>
     <string name="retry_cleanup">임시 기록 삭제 재시도</string>
+    <string name="run_active">운동 중</string>
+    <string name="return_to_run">운동으로 돌아가기</string>
+    <string name="open_settings">설정 열기</string>
+    <string name="run_without_notifications">알림 없이도 운동할 수 있어요. 일시정지나 종료는 앱에서 해 주세요.</string>
 </resources>

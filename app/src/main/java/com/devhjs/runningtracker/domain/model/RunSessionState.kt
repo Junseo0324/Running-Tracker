@@ -10,7 +10,9 @@ data class RunSessionState(
     val isGpsEnabled: Boolean = true,
     val stats: RunStats = RunStats(),
     val pathPoints: RunPath = emptyList(),
-    val resultPhase: RunResultPhase = RunResultPhase.READY
+    val resultPhase: RunResultPhase = RunResultPhase.READY,
+    // 현재 측정 중에만 유효하다. 중단 후 복구 시에는 일시정지로 돌아온다.
+    val controlsLocked: Boolean = false
 ) {
     val isTracking: Boolean get() = status == RunStatus.RUNNING
     val canFinish: Boolean get() = status == RunStatus.PAUSED || status == RunStatus.FINISHED

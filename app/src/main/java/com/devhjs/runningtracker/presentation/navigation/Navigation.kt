@@ -17,12 +17,21 @@ import com.devhjs.runningtracker.presentation.run.RunScreenRoot
 @Composable
 fun Navigation(
     navController: NavHostController = rememberNavController(),
-    shouldNavigateToRun: Boolean = false
+    shouldNavigateToRun: Boolean = false,
+    onRunRequestHandled: () -> Unit = {}
 ) {
     // 알림에서 앱을 열었으면 HomeScreen을 백스택에 유지하면서 RunScreen으로 이동
     LaunchedEffect(shouldNavigateToRun) {
         if (shouldNavigateToRun) {
-            navController.navigate(Screen.RunScreen.route)
+            // 결과 저장 중인 화면은 유지한다.
+            val route = navController.currentDestination?.route
+            if (route != Screen.ResultScreen.route && route != Screen.RunScreen.route) {
+                navController.navigate(Screen.RunScreen.route) {
+                    popUpTo(Screen.HomeScreen.route)
+                    launchSingleTop = true
+                }
+            }
+            onRunRequestHandled()
         }
     }
     
@@ -32,7 +41,7 @@ fun Navigation(
     ) {
         composable(Screen.HomeScreen.route) {
             HomeScreenRoot(
-                onNavigate = { route -> navController.navigate(route) }
+                onNavigate = { route -> navController.navigate(route) { launchSingleTop = true } }
             )
         }
         composable(Screen.RunScreen.route) {

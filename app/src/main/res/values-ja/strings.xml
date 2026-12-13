@@ -44,4 +44,8 @@
     <string name="discard_failed">破棄できませんでした。もう一度お試しください。</string>
     <string name="processing_run">処理中…</string>
     <string name="retry_cleanup">一時記録の削除を再試行</string>
+    <string name="run_active">ランニング中</string>
+    <string name="return_to_run">ランニングに戻る</string>
+    <string name="open_settings">設定を開く</string>
+    <string name="run_without_notifications">通知なしでも走れます。一時停止や終了はアプリで行ってください。</string>
 </resources>

@@ -2,103 +2,86 @@ package com.devhjs.runningtracker.presentation.home
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
-import android.location.LocationManager
+import android.content.pm.PackageManager
 import android.os.Build
-import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.devhjs.runningtracker.R
+import com.devhjs.runningtracker.core.util.LocationUtils
+import com.devhjs.runningtracker.presentation.util.LocationSettingsDialog
 import com.devhjs.runningtracker.presentation.util.SystemBarIcons
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.isGranted
-import com.google.accompanist.permissions.rememberMultiplePermissionsState
-import com.google.accompanist.permissions.rememberPermissionState
+import com.devhjs.runningtracker.presentation.util.checkLocationEnabled
 
-
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun HomeScreenRoot(
     viewModel: HomeViewModel = hiltViewModel(),
     onNavigate: (String) -> Unit
 ) {
-    // 지도(밝은 배경) 위라 상태바 아이콘을 어둡게
     SystemBarIcons(darkIcons = true)
-
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var showSettings by rememberSaveable { mutableStateOf(false) }
 
-    // 앱 사용 중 필요한 위치 권한 목록
-    val foregroundPermissions = listOf(
-        Manifest.permission.ACCESS_FINE_LOCATION,
-        Manifest.permission.ACCESS_COARSE_LOCATION
-    )
-
-    // permissions 의 승인 상태를 기다리는 객체
-    val foregroundPermissionState = rememberMultiplePermissionsState(permissions = foregroundPermissions)
-
-    // Android 13(TIRAMISU) 이상에서 알림 권한 요청
-    val notificationPermissionState = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        rememberPermissionState(permission = Manifest.permission.POST_NOTIFICATIONS)
-    } else {
-        null
+    LifecycleResumeEffect(Unit) {
+        viewModel.onAction(HomeAction.OnPermissionsResult(LocationUtils.hasLocationPermissions(context)))
+        onPauseOrDispose { viewModel.onAction(HomeAction.OnPermissionsResult(false)) }
     }
 
-
-    LaunchedEffect(true) {
+    LaunchedEffect(viewModel) {
         viewModel.event.collect { event ->
-            when(event) {
+            when (event) {
                 is HomeEvent.Navigate -> onNavigate(event.route)
             }
         }
     }
 
-    // Coarse(대략적) 혹은 Fine(정확한) 위치 권한 중 하나라도 있으면 허용으로 간주
-    LaunchedEffect(foregroundPermissionState.permissions) {
-        val isForegroundGranted = foregroundPermissionState.permissions.any { it.status.isGranted }
-        viewModel.onAction(HomeAction.OnPermissionsResult(isForegroundGranted))
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) Toast.makeText(context, R.string.run_without_notifications, Toast.LENGTH_SHORT).show()
+        viewModel.onAction(HomeAction.OnStartClick)
     }
 
+    fun openPreparation() {
+        // 알림 거부는 운동을 막지 않는다. 새 운동마다 다시 묻지 않는다.
+        val prefs = context.getSharedPreferences("run_permissions", Context.MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            !prefs.getBoolean("notification_requested", false)
+        ) {
+            prefs.edit { putBoolean("notification_requested", true) }
+            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.onAction(HomeAction.OnStartClick)
+        }
+    }
 
-    HomeScreen(
-        state = state,
-        onAction = { action ->
-            when(action) {
-                HomeAction.OnStartClick -> {
-                    // gps 체크
-                    val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-                    val isGpsEnabled = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
-                            locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+    val location = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (LocationUtils.hasLocationPermissions(context)) openPreparation() else showSettings = true
+    }
 
-                    if(!isGpsEnabled) {
-                        Toast.makeText(context, R.string.turn_on_gps, Toast.LENGTH_SHORT).show()
-                        val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
-                        context.startActivity(intent)
-                        return@HomeScreen
-                    }
+    if (showSettings) LocationSettingsDialog { showSettings = false }
 
-                    // 위치 권한 확인
-                    if (!foregroundPermissionState.permissions.any { it.status.isGranted }) {
-                        foregroundPermissionState.launchMultiplePermissionRequest()
-                        return@HomeScreen
-                    }
-
-                    // 알림 권한 확인
-                    if (notificationPermissionState != null && !notificationPermissionState.status.isGranted) {
-                        notificationPermissionState.launchPermissionRequest()
-                        return@HomeScreen
-                    }
-
-                    // 모든 권한이 있으면 시작
-                    viewModel.onAction(action)
-                }
-                else -> viewModel.onAction(action)
-            }
-        },
-    )
+    HomeScreen(state = state) { action ->
+        when {
+            action != HomeAction.OnStartClick || state.hasSession -> viewModel.onAction(action)
+            !context.checkLocationEnabled() -> Unit
+            LocationUtils.hasLocationPermissions(context) -> openPreparation()
+            else -> location.launch(arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ))
+        }
+    }
 }
