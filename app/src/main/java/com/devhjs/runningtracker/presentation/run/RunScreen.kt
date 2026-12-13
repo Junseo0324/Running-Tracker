@@ -62,6 +62,7 @@ import com.devhjs.runningtracker.core.Constants.POLYLINE_COLOR
 import com.devhjs.runningtracker.core.Constants.POLYLINE_WIDTH
 import com.devhjs.runningtracker.core.util.LocationUtils
 import com.devhjs.runningtracker.core.util.TimeUtils
+import com.devhjs.runningtracker.domain.tracking.location.GpsSignal
 import com.devhjs.runningtracker.presentation.components.PrimaryButton
 import com.devhjs.runningtracker.presentation.components.StatsCardItem
 import com.devhjs.runningtracker.presentation.components.StatusBarScrim
@@ -156,6 +157,14 @@ fun RunScreen(
                         .padding(vertical = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    if (state.isTracking && state.isGpsEnabled) {
+                        val (label, color) = when (state.gpsSignal) {
+                            GpsSignal.SEARCHING -> R.string.gps_searching to Color(0xFFFFD166)
+                            GpsSignal.GOOD -> R.string.gps_good to Color(0xFF54E6A1)
+                            GpsSignal.WEAK -> R.string.gps_weak to Color(0xFFFFAB91)
+                        }
+                        Text(stringResource(label), color = color, fontSize = 14.sp)
+                    }
                     Text(
                         text = stringResource(R.string.elapsed_time),
                         color = Color.Gray,

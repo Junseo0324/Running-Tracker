@@ -7,6 +7,7 @@ import com.devhjs.runningtracker.data.location.MockGpsStatusClient
 import com.devhjs.runningtracker.data.location.MockLocationClient
 import com.devhjs.runningtracker.domain.location.GpsStatusClient
 import com.devhjs.runningtracker.domain.location.LocationClient
+import com.devhjs.runningtracker.domain.location.TrackingLocationClient
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -29,6 +30,12 @@ object LocationModule {
             defaultClient
         }
     }
+
+    @Provides
+    fun provideTrackingClient(
+        mockClient: MockLocationClient,
+        defaultClient: DefaultLocationClient
+    ): TrackingLocationClient = if (BuildConfig.FLAVOR.contains("dev")) mockClient else defaultClient
 
     @Singleton
     @Provides

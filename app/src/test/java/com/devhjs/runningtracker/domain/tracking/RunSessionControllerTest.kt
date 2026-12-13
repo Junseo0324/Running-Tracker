@@ -3,11 +3,14 @@ package com.devhjs.runningtracker.domain.tracking
 import com.devhjs.runningtracker.data.repository.RunCheckpointRepositoryImpl
 import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
 import com.devhjs.runningtracker.domain.datasource.TempRunDataSource
-import com.devhjs.runningtracker.domain.location.LocationClient
+import com.devhjs.runningtracker.domain.location.LocationFix
+import com.devhjs.runningtracker.domain.location.TrackingLocationClient
 import com.devhjs.runningtracker.domain.model.RunCheckpoint
 import com.devhjs.runningtracker.domain.model.RunPoint
 import com.devhjs.runningtracker.domain.model.RunStatus
 import com.devhjs.runningtracker.domain.tracking.RunSessionController.Event
+import com.devhjs.runningtracker.domain.tracking.location.GpsSignal
+import com.devhjs.runningtracker.domain.tracking.location.RunLocationFilter
 import com.devhjs.runningtracker.domain.usecase.DiscardRunUseCase
 import com.devhjs.runningtracker.domain.usecase.RunResultFinalizer
 import com.devhjs.runningtracker.fake.FakeGpsStatusClient
@@ -32,22 +35,23 @@ import java.io.IOException
 class RunSessionControllerTest {
     private val storage = FakeTempRunDataSource()
     private val events = mutableListOf<Event>()
-    private val points = MutableSharedFlow<RunPoint>()
-    private val locations = object : LocationClient {
-        override fun getLocationFlow() = points
+    private val points = MutableSharedFlow<LocationFix>()
+    private val locations = object : TrackingLocationClient {
+        override fun trackingFixes() = points
     }
 
     private fun TestScope.controller(
         source: TempRunDataSource = storage,
-        client: LocationClient = locations
+        client: TrackingLocationClient = locations
     ) = RunSessionController(
         testRunningManager(
             RunSessionRepositoryImpl(FakeGpsStatusClient(), backgroundScope),
             source,
-            RunCalculator { _, _ -> 10f }
+            RunCalculator { a, b -> kotlin.math.abs(a.latitude - b.latitude).toFloat() }
         ),
         client,
-        RunTimer { testScheduler.currentTime },
+        MonotonicClock { testScheduler.currentTime },
+        { RunLocationFilter(it, { a, b -> kotlin.math.abs(a.latitude - b.latitude).toFloat() }) },
         backgroundScope,
         events::add
     )
@@ -60,7 +64,7 @@ class RunSessionControllerTest {
         runCurrent()
         assertEquals(1, points.subscriptionCount.value)
         assertEquals(1, storage.persistCallCount)
-        points.emit(RunPoint(37.0, 127.0))
+        points.emit(LocationFix(RunPoint(37.0, 127.0, accuracyMeters = 5f), 0))
         advanceTimeBy(2_345)
         controller.startOrResume()
         advanceTimeBy(2_655)
@@ -141,7 +145,10 @@ class RunSessionControllerTest {
         val sessions = RunSessionRepositoryImpl(FakeGpsStatusClient(), backgroundScope)
         storage.savedState = RunCheckpoint(12_345L, emptyList(), "previous", distanceInMeters = 0f)
         val manager = testRunningManager(sessions, storage, RunCalculator { _, _ -> 0f })
-        val controller = RunSessionController(manager, locations, RunTimer { 0L }, backgroundScope, events::add)
+        val controller = RunSessionController(
+            manager, locations, MonotonicClock { 0L },
+            { RunLocationFilter(it, { _, _ -> 0f }) }, backgroundScope, events::add
+        )
         controller.restore()
         runCurrent()
         assertEquals(RunStatus.PAUSED, controller.sessionState.value.status)
@@ -206,9 +213,9 @@ class RunSessionControllerTest {
 
     @Test
     fun locationPermissionLostWhileTrackingPausesAndSaves() = runTest {
-        val controller = controller(client = object : LocationClient {
-            override fun getLocationFlow() = flow<RunPoint> {
-                emit(RunPoint(37.0, 127.0))
+        val controller = controller(client = object : TrackingLocationClient {
+            override fun trackingFixes() = flow<LocationFix> {
+                emit(LocationFix(RunPoint(37.0, 127.0, accuracyMeters = 5f), 0))
                 kotlinx.coroutines.delay(1_230)
                 throw SecurityException()
             }
@@ -219,5 +226,40 @@ class RunSessionControllerTest {
         assertEquals(RunStatus.PAUSED, storage.savedState?.status)
         assertEquals(1_230L, storage.savedState?.timeInMillis)
         assertEquals(1, storage.savedState?.pathPoints?.single()?.size)
+    }
+
+    @Test
+    fun confirmedMotionPersistsButSignalGapsAndPauseNeverAddDistance() = runTest {
+        val controller = controller()
+        controller.startOrResume()
+        runCurrent()
+        suspend fun sample(at: Long = testScheduler.currentTime) {
+            points.emit(LocationFix(RunPoint((at / 1000 % 4) * 10.0, 127.0, accuracyMeters = 5f), at, 10f, 0.2f))
+            runCurrent()
+        }
+        sample()
+        advanceTimeBy(1_000)
+        sample()
+        advanceTimeBy(1_000)
+        sample()
+        assertEquals(20f, controller.sessionState.value.stats.distanceInMeters)
+        advanceTimeBy(11_000)
+        runCurrent()
+        assertEquals(GpsSignal.WEAK, controller.sessionState.value.gpsSignal)
+        sample()
+        assertEquals(listOf(3, 1), controller.sessionState.value.pathPoints.map { it.size })
+        controller.pause()
+        runCurrent()
+        advanceTimeBy(3_000)
+        controller.startOrResume()
+        runCurrent()
+        assertEquals(GpsSignal.SEARCHING, controller.sessionState.value.gpsSignal)
+        sample(testScheduler.currentTime - 1)
+        assertTrue(controller.sessionState.value.pathPoints.last().isEmpty())
+        sample()
+        controller.finish()
+        runCurrent()
+        assertEquals(listOf(3, 1, 1), storage.savedState!!.pathPoints.map { it.size })
+        assertEquals(20f, storage.savedState!!.distanceInMeters)
     }
 }

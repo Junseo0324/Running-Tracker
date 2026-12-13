@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.devhjs.runningtracker.domain.model.Run
 import com.devhjs.runningtracker.domain.model.RunPoint
-import com.devhjs.runningtracker.domain.region.CountryProvider
 import com.devhjs.runningtracker.domain.repository.MainRepository
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -52,10 +51,7 @@ class RunDetailViewModelTest {
 
     private fun createViewModel(runId: Int = 1) = RunDetailViewModel(
         savedStateHandle = SavedStateHandle(mapOf("runId" to runId)),
-        mainRepository = repository,
-        countryProvider = object : CountryProvider {
-            override fun currentCountryCode() = "KR"
-        }
+        mainRepository = repository
     )
 
     @Test
@@ -146,18 +142,5 @@ class RunDetailViewModelTest {
         }
         coVerify(exactly = 1) { repository.deleteRun(run) }
         assertFalse(viewModel.state.value.showDeleteDialog)
-    }
-
-    @Test
-    fun `쿠팡 카드를 누르면 링크를 연다`() = runTest {
-        coEvery { repository.getRunById(1) } returns run
-        coEvery { repository.getRunPath(1) } returns emptyList()
-        val viewModel = createViewModel()
-
-        viewModel.event.test {
-            viewModel.onAction(RunDetailAction.OnCoupangClick("https://link"))
-
-            assertEquals(RunDetailEvent.OpenUrl("https://link"), awaitItem())
-        }
     }
 }

@@ -1,7 +1,6 @@
 package com.devhjs.runningtracker.presentation.history
 
 import com.devhjs.runningtracker.domain.model.Run
-import com.devhjs.runningtracker.domain.region.CountryProvider
 import com.devhjs.runningtracker.domain.repository.MainRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -26,12 +25,10 @@ class RunHistoryViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         try {
             val repository = mockk<MainRepository>()
-            val country = mockk<CountryProvider>()
-            every { country.currentCountryCode() } returns "US"
             every { repository.getHistorySummaries() } returns kotlinx.coroutines.flow.flow {
                 throw java.io.IOException()
             }
-            val vm = RunHistoryViewModel(repository, country)
+            val vm = RunHistoryViewModel(repository)
             assertTrue(vm.state.value.loadFailed)
             assertTrue(!vm.state.value.isLoaded)
             every { repository.getHistorySummaries() } returns flowOf(emptyList())
@@ -48,14 +45,12 @@ class RunHistoryViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         try {
             val repository = mockk<MainRepository>()
-            val country = mockk<CountryProvider>()
-            every { country.currentCountryCode() } returns "US"
             val rows = (1..100).map { Run(it, 1L, 10f, 1000, 360000L, 60) }
             every { repository.getHistorySummaries() } returns flowOf(rows)
             val image = byteArrayOf(1, 2)
             coEvery { repository.getThumbnail(42) } returns image
 
-            val viewModel = RunHistoryViewModel(repository, country)
+            val viewModel = RunHistoryViewModel(repository)
             assertTrue(viewModel.state.value.isLoaded)
             assertEquals(rows, viewModel.state.value.runs)
             coVerify(exactly = 0) { repository.getThumbnail(any()) }

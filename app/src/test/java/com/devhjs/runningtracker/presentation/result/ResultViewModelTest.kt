@@ -5,7 +5,6 @@ import app.cash.turbine.test
 import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
 import com.devhjs.runningtracker.domain.model.RunSessionState
 import com.devhjs.runningtracker.domain.model.RunStatus
-import com.devhjs.runningtracker.domain.region.CountryProvider
 import com.devhjs.runningtracker.domain.repository.MainRepository
 import com.devhjs.runningtracker.domain.repository.RunCheckpointRepository
 import com.devhjs.runningtracker.domain.usecase.DiscardRunUseCase
@@ -46,10 +45,7 @@ class ResultViewModelTest {
         vm = ResultViewModel(
             sessions,
             SaveRunUseCase(finalizer, history) { byteArrayOf(1) },
-            DiscardRunUseCase(finalizer),
-            object : CountryProvider {
-                override fun currentCountryCode() = "US"
-            }
+            DiscardRunUseCase(finalizer)
         )
     }
 

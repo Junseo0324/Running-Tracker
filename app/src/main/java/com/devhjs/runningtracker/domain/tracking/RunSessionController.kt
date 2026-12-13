@@ -1,8 +1,9 @@
 package com.devhjs.runningtracker.domain.tracking
 
-import com.devhjs.runningtracker.domain.location.LocationClient
+import com.devhjs.runningtracker.domain.location.TrackingLocationClient
 import com.devhjs.runningtracker.domain.manager.RunningManager
 import com.devhjs.runningtracker.domain.model.RunStatus
+import com.devhjs.runningtracker.domain.tracking.location.RunLocationFilter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -12,8 +13,9 @@ import kotlinx.coroutines.launch
 /** 서비스 수명에 묶인 단일 스레드 scope에서 명령을 처리한다. 세션 상태는 매니저와 공유한다. */
 class RunSessionController(
     private val manager: RunningManager,
-    private val locations: LocationClient,
-    private val timer: RunTimer,
+    private val locations: TrackingLocationClient,
+    private val clock: MonotonicClock,
+    private val createFilter: (Long) -> RunLocationFilter,
     private val scope: CoroutineScope,
     private val notify: (Event) -> Unit
 ) {
@@ -23,6 +25,7 @@ class RunSessionController(
 
     enum class Event { RESTORED, RESTORE_FAILED, SAVE_FAILED, CLEAR_FAILED, LOCATION_DENIED, RESULT_CLOSED }
 
+    private val timer = RunTimer(clock)
     val sessionState = manager.sessionState
     private var trackingJob: Job? = null
     private var saveWarningShown = false
@@ -72,12 +75,15 @@ class RunSessionController(
             if (!state.isTracking) return@launch
             timer.restore(state.durationInMillis)
             timer.start()
+            val filter = createFilter(clock.nowMillis())
             saveCheckpoint()
 
             // 시간과 위치는 같은 작업의 수명을 따른다.
             launch {
                 try {
-                    locations.getLocationFlow().collect { manager.addLocation(it) }
+                    locations.trackingFixes().collect { fix ->
+                        filter.evaluate(fix, clock.nowMillis())?.let(manager::applyLocation)
+                    }
                 } catch (_: SecurityException) {
                     locationDenied()
                 }
@@ -85,6 +91,7 @@ class RunSessionController(
 
             var lastCheckpoint = state.durationInMillis / CHECKPOINT_INTERVAL_MS
             timer.ticks().collect { elapsed ->
+                filter.onTick(clock.nowMillis())?.let(manager::applyLocation)
                 manager.updateDuration(elapsed)
                 val interval = elapsed / CHECKPOINT_INTERVAL_MS
                 if (interval > lastCheckpoint) {

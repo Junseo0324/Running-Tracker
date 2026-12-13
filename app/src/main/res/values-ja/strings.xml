@@ -21,6 +21,9 @@
     <string name="resume">再開</string>
     <string name="start">スタート</string>
     <string name="finish">終了</string>
+    <string name="gps_searching">GPS受信中…</string>
+    <string name="gps_good">GPS受信良好</string>
+    <string name="gps_weak">GPS信号が弱いです</string>
     <string name="gps_off_banner">GPSがオフになっています。位置を記録するにはGPSをオンにしてください。</string>
     <string name="run_detail_title">ランニング詳細</string>
     <string name="delete_run">記録を削除</string>

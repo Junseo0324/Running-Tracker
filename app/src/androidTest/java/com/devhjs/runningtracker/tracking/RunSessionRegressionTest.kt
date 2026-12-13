@@ -2,6 +2,7 @@ package com.devhjs.runningtracker.tracking
 
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.location.Location
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -12,13 +13,16 @@ import com.devhjs.runningtracker.data.local.RunningDatabase
 import com.devhjs.runningtracker.data.location.MockGpsStatusClient
 import com.devhjs.runningtracker.data.location.MockLocationClient
 import com.devhjs.runningtracker.data.manager.RunningManagerImpl
+import com.devhjs.runningtracker.data.mapper.toLocationFix
 import com.devhjs.runningtracker.data.repository.MainRepositoryImpl
 import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
 import com.devhjs.runningtracker.domain.model.RunPoint
 import com.devhjs.runningtracker.domain.model.RunResultPhase
-import com.devhjs.runningtracker.domain.region.CountryProvider
 import com.devhjs.runningtracker.domain.repository.RunCheckpointRepository
 import com.devhjs.runningtracker.domain.tracking.RunCalculator
+import com.devhjs.runningtracker.domain.tracking.location.GpsSignal
+import com.devhjs.runningtracker.domain.tracking.location.LocationDecision
+import com.devhjs.runningtracker.domain.tracking.location.RunLocationFilter
 import com.devhjs.runningtracker.domain.usecase.DiscardRunUseCase
 import com.devhjs.runningtracker.domain.usecase.RestoreRunSessionUseCase
 import com.devhjs.runningtracker.domain.usecase.RunResultFinalizer
@@ -47,6 +51,27 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class RunSessionRegressionTest {
+    @Test
+    fun androidFixesUseBootTimeEvenWhenCalendarTimeChanges() {
+        val filter = RunLocationFilter(20_000L, MapUtils::distanceBetween)
+        fun location(t: Long, longitude: Double) = Location("gps").apply {
+            latitude = 0.0
+            this.longitude = longitude
+            time = 100_000L - t
+            elapsedRealtimeNanos = t * 1_000_000L
+            accuracy = 4f
+        }.toLocationFix()
+        val before = location(19_910, 0.00185)
+        val first = location(20_000, 0.0)
+        assertTrue(MapUtils.distanceBetween(before.point, first.point) > 205f)
+        assertTrue(filter.evaluate(before, 20_000) == null)
+        val points = (0..9).flatMap { i ->
+            val fix = location(20_000L + 1000L * i, 0.000027 * i)
+            checkNotNull(filter.evaluate(fix, fix.elapsedMillis)).points
+        }
+        assertEquals(27f, MapUtils.calculatePolylineLength(points), 0.5f)
+    }
+
     @Test
     fun emptyAndStationaryRunsProduceValidThumbnails() = runBlocking {
         val renderer = AndroidRunThumbnailRenderer()
@@ -82,9 +107,6 @@ class RunSessionRegressionTest {
         val manager = RunningManagerImpl(
             sessions, checkpoints, calculator, RestoreRunSessionUseCase(sessions, checkpoints, calculator, repository::hasRunForSession)
         )
-        val country = object : CountryProvider {
-            override fun currentCountryCode() = "US"
-        }
         try {
             // 첫 좌표만 사용한다. 두 번째부터는 무작위 이동이므로 구간별 이동량을 고정한다.
             val start = MockLocationClient().getLocationFlow().first()
@@ -96,7 +118,7 @@ class RunSessionRegressionTest {
             for ((index, segment) in segments.withIndex()) {
                 manager.startResumeRun()
                 assertTrue(manager.sessionState.value.isTracking)
-                segment.forEach { manager.addLocation(it) }
+                segment.forEach { manager.applyLocation(LocationDecision(GpsSignal.GOOD, listOf(it))) }
                 manager.updateDuration((index + 1) * 60_000L)
                 manager.pauseRun()
                 assertFalse(manager.sessionState.value.isTracking)
@@ -108,8 +130,7 @@ class RunSessionRegressionTest {
                 val vm = ResultViewModel(
                     sessions,
                     SaveRunUseCase(finalizer, repository, AndroidRunThumbnailRenderer()),
-                    DiscardRunUseCase(finalizer),
-                    country
+                    DiscardRunUseCase(finalizer)
                 )
                 try {
                     withTimeout(10_000) {

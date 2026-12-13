@@ -8,7 +8,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.devhjs.runningtracker.presentation.util.AdHelper
 import com.devhjs.runningtracker.presentation.util.SystemBarIcons
-import com.devhjs.runningtracker.presentation.util.openExternalUrl
 
 @Composable
 fun ResultScreenRoot(
@@ -27,12 +26,9 @@ fun ResultScreenRoot(
 
     LaunchedEffect(true) {
         viewModel.event.collect { event ->
-            when(event) {
+            when (event) {
                 is ResultEvent.Navigate -> {
                     onNavigate(event.route)
-                }
-                is ResultEvent.OpenUrl -> {
-                    context.openExternalUrl(event.url)
                 }
             }
         }

@@ -37,6 +37,7 @@ class RunViewModel @Inject constructor(
                         canFinish = session.canFinish,
                         cleanupPending = session.resultPhase == RunResultPhase.SAVED_PENDING_CLEANUP,
                         isGpsEnabled = session.isGpsEnabled,
+                        gpsSignal = session.gpsSignal,
                         pathPoints = session.pathPoints,
                         currentLocation = session.pathPoints.lastOrNull()?.lastOrNull()?.toLatLng(),
                         curTimeInMillis = session.durationInMillis,

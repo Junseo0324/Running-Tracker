@@ -2,9 +2,6 @@ package com.devhjs.runningtracker.presentation.result
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.devhjs.runningtracker.core.defaultCoupangLink
-import com.devhjs.runningtracker.domain.affiliate.CoupangRecommender
-import com.devhjs.runningtracker.domain.region.CountryProvider
 import com.devhjs.runningtracker.domain.repository.RunSessionRepository
 import com.devhjs.runningtracker.domain.usecase.DiscardRunUseCase
 import com.devhjs.runningtracker.domain.usecase.RunResultOutcome
@@ -24,11 +21,9 @@ import javax.inject.Inject
 class ResultViewModel @Inject constructor(
     sessions: RunSessionRepository,
     private val saveRun: SaveRunUseCase,
-    private val discardRun: DiscardRunUseCase,
-    countryProvider: CountryProvider
+    private val discardRun: DiscardRunUseCase
 ) : ViewModel() {
     private val sessionId = sessions.sessionState.value.sessionId
-    private val countryCode = countryProvider.currentCountryCode()
     private val _state = MutableStateFlow(ResultState())
     val state = _state.asStateFlow()
     private val events = Channel<ResultEvent>(Channel.BUFFERED)
@@ -45,10 +40,7 @@ class ResultViewModel @Inject constructor(
                         distanceInMeters = stats.distanceInMeters,
                         avgSpeed = stats.avgSpeedInKmh,
                         caloriesBurned = stats.caloriesBurned,
-                        phase = session.resultPhase,
-                        coupangRecommendation = CoupangRecommender.forRun(
-                            stats.distanceInMeters, countryCode, ::defaultCoupangLink
-                        )
+                        phase = session.resultPhase
                     )
                 }
             }
@@ -60,7 +52,6 @@ class ResultViewModel @Inject constructor(
         val id = sessionId ?: return
         if (state.value.busy) return
         when (action) {
-            is ResultAction.OnCoupangClick -> events.trySend(ResultEvent.OpenUrl(action.url))
             ResultAction.OnDiscardClick -> {
                 if (!state.value.cleanupPending) _state.update { it.copy(showDiscardDialog = true) }
             }

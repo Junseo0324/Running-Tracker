@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.sp
 import com.devhjs.runningtracker.R
 import com.devhjs.runningtracker.domain.model.Run
 import com.devhjs.runningtracker.presentation.components.AdMobBanner
-import com.devhjs.runningtracker.presentation.components.CoupangPartnersCard
 import com.devhjs.runningtracker.presentation.components.RouteImage
 import com.devhjs.runningtracker.presentation.components.RouteMap
 import com.devhjs.runningtracker.presentation.components.RunStatsSummary
@@ -137,14 +136,6 @@ fun RunDetailScreen(
                         RouteMap(pathPoints = state.pathPoints, modifier = routeModifier)
                     } else {
                         RouteImage(imageBytes = run.img, modifier = routeModifier)
-                    }
-
-                    state.coupangRecommendation?.let { recommendation ->
-                        Spacer(modifier = Modifier.height(24.dp))
-                        CoupangPartnersCard(
-                            recommendation = recommendation,
-                            onClick = { onAction(RunDetailAction.OnCoupangClick(recommendation.url)) }
-                        )
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))

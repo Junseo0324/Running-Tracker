@@ -21,6 +21,9 @@
     <string name="resume">फिर से शुरू करें</string>
     <string name="start">शुरू करें</string>
     <string name="finish">खत्म करें</string>
+    <string name="gps_searching">GPS खोज रहे हैं…</string>
+    <string name="gps_good">GPS सिग्नल अच्छा है</string>
+    <string name="gps_weak">GPS सिग्नल कमज़ोर है</string>
     <string name="gps_off_banner">GPS बंद है। लोकेशन ट्रैक करने के लिए GPS चालू करें।</string>
     <string name="run_detail_title">दौड़ का विवरण</string>
     <string name="delete_run">रिकॉर्ड हटाएँ</string>

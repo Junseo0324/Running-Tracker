@@ -3,9 +3,6 @@ package com.devhjs.runningtracker.presentation.detail
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.devhjs.runningtracker.core.defaultCoupangLink
-import com.devhjs.runningtracker.domain.affiliate.CoupangRecommender
-import com.devhjs.runningtracker.domain.region.CountryProvider
 import com.devhjs.runningtracker.domain.repository.MainRepository
 import com.devhjs.runningtracker.presentation.navigation.Screen
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,8 +18,7 @@ import javax.inject.Inject
 @HiltViewModel
 class RunDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val mainRepository: MainRepository,
-    private val countryProvider: CountryProvider
+    private val mainRepository: MainRepository
 ) : ViewModel() {
 
     private val runId: Int = checkNotNull(savedStateHandle[Screen.RunDetailScreen.ARG_RUN_ID])
@@ -61,12 +57,7 @@ class RunDetailViewModel @Inject constructor(
                     run = run,
                     pathPoints = path.orEmpty(),
                     pathFailed = path == null,
-                    isLoaded = true,
-                    coupangRecommendation = run?.let { r ->
-                        CoupangRecommender.forRun(
-                            r.distanceInMeters.toFloat(), countryProvider.currentCountryCode(), ::defaultCoupangLink
-                        )
-                    }
+                    isLoaded = true
                 )
             }
         }
@@ -102,9 +93,6 @@ class RunDetailViewModel @Inject constructor(
                     }
                     _event.emit(RunDetailEvent.NavigateUp)
                 }
-            }
-            is RunDetailAction.OnCoupangClick -> {
-                viewModelScope.launch { _event.emit(RunDetailEvent.OpenUrl(action.url)) }
             }
         }
     }

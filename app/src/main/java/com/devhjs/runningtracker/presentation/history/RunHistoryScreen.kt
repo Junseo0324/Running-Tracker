@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devhjs.runningtracker.R
 import com.devhjs.runningtracker.presentation.components.AdMobBanner
-import com.devhjs.runningtracker.presentation.components.CoupangPartnersRow
 import com.devhjs.runningtracker.presentation.components.RunItemCard
 import com.devhjs.runningtracker.presentation.designsystem.RunningBlack
 import com.devhjs.runningtracker.presentation.designsystem.TextWhite
@@ -39,7 +38,7 @@ import com.devhjs.runningtracker.presentation.designsystem.TextWhite
 fun RunHistoryScreen(
     loadThumbnail: suspend (Int) -> ByteArray? = { null },
     state: RunHistoryState = RunHistoryState(),
-    onAction: (RunHistoryAction) -> Unit = {},
+    onAction: (RunHistoryAction) -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -84,14 +83,6 @@ fun RunHistoryScreen(
                     TextButton(onClick = { onAction(RunHistoryAction.OnRetryLoad) }) {
                         Text(stringResource(R.string.retry_load), color = TextWhite)
                     }
-                }
-            }
-            if (state.coupangRecommendations.isNotEmpty()) {
-                item {
-                    CoupangPartnersRow(
-                        recommendations = state.coupangRecommendations,
-                        onClick = { onAction(RunHistoryAction.OnCoupangClick(it.url)) }
-                    )
                 }
             }
             items(state.runs, key = { requireNotNull(it.id) }) { run ->

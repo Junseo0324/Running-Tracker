@@ -2,9 +2,6 @@ package com.devhjs.runningtracker.presentation.history
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.devhjs.runningtracker.core.defaultCoupangLink
-import com.devhjs.runningtracker.domain.affiliate.CoupangRecommender
-import com.devhjs.runningtracker.domain.region.CountryProvider
 import com.devhjs.runningtracker.domain.repository.MainRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -23,11 +20,8 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class RunHistoryViewModel @Inject constructor(
-    private val mainRepository: MainRepository,
-    countryProvider: CountryProvider
+    private val mainRepository: MainRepository
 ) : ViewModel() {
-
-    private val countryCode = countryProvider.currentCountryCode()
 
     private val _state = MutableStateFlow(RunHistoryState())
     val state = _state.asStateFlow()
@@ -46,15 +40,8 @@ class RunHistoryViewModel @Inject constructor(
                 if (error !is Exception || error is CancellationException) throw error
                 _state.update { it.copy(loadFailed = true) }
             }.onEach { runs ->
-                val totalDistance = runs.sumOf { it.distanceInMeters.toLong() }
                 _state.update {
-                    it.copy(
-                        runs = runs,
-                        isLoaded = true,
-                        coupangRecommendations = CoupangRecommender.forHistory(
-                            totalDistance, countryCode, ::defaultCoupangLink
-                        )
-                    )
+                    it.copy(runs = runs, isLoaded = true)
                 }
             }.launchIn(viewModelScope)
     }
@@ -67,11 +54,6 @@ class RunHistoryViewModel @Inject constructor(
             RunHistoryAction.OnBackClick -> {
                 viewModelScope.launch {
                     _event.emit(RunHistoryEvent.NavigateUp)
-                }
-            }
-            is RunHistoryAction.OnCoupangClick -> {
-                viewModelScope.launch {
-                    _event.emit(RunHistoryEvent.OpenUrl(action.url))
                 }
             }
             is RunHistoryAction.OnRunClick -> {

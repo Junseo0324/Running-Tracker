@@ -1,7 +1,6 @@
 package com.devhjs.runningtracker.presentation.detail
 
 import androidx.compose.runtime.Stable
-import com.devhjs.runningtracker.domain.affiliate.CoupangRecommendation
 import com.devhjs.runningtracker.domain.model.Run
 import com.devhjs.runningtracker.domain.model.RunPath
 
@@ -15,6 +14,5 @@ data class RunDetailState(
     val pathFailed: Boolean = false,
     val deleting: Boolean = false,
     val deleteFailed: Boolean = false,
-    val showDeleteDialog: Boolean = false,
-    val coupangRecommendation: CoupangRecommendation? = null
+    val showDeleteDialog: Boolean = false
 )

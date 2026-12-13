@@ -17,6 +17,8 @@ import com.devhjs.runningtracker.data.local.RunEntity
 import com.devhjs.runningtracker.data.local.RunningDatabase
 import com.devhjs.runningtracker.domain.manager.RunningManager
 import com.devhjs.runningtracker.domain.model.RunPoint
+import com.devhjs.runningtracker.domain.tracking.location.GpsSignal
+import com.devhjs.runningtracker.domain.tracking.location.LocationDecision
 import com.devhjs.runningtracker.domain.usecase.DiscardRunUseCase
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -151,7 +153,7 @@ class DemoDataReceiver : BroadcastReceiver() {
 
         manager.stopRun()
         manager.startResumeRun()
-        path.forEach { manager.addLocation(it) }
+        manager.applyLocation(LocationDecision(GpsSignal.GOOD, path))
         manager.updateDuration((distance / 1000f * RUN_PACE_SEC_PER_KM).roundToLong() * 1000L)
         if (!tracking) manager.pauseRun()
 

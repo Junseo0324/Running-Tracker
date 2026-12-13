@@ -8,6 +8,8 @@ import com.devhjs.runningtracker.domain.model.RunSessionState
 import com.devhjs.runningtracker.domain.model.RunStats
 import com.devhjs.runningtracker.domain.model.RunStatus
 import com.devhjs.runningtracker.domain.tracking.RunCalculator
+import com.devhjs.runningtracker.domain.tracking.location.GpsSignal
+import com.devhjs.runningtracker.domain.tracking.location.LocationDecision
 import com.devhjs.runningtracker.fake.FakeGpsStatusClient
 import com.devhjs.runningtracker.fake.FakeTempRunDataSource
 import com.devhjs.runningtracker.fake.testRunningManager
@@ -78,10 +80,10 @@ class RunSessionRepositoryImplTest {
         val manager = testRunningManager(repository, FakeTempRunDataSource(), calculator)
         manager.startResumeRun()
         manager.updateDuration(3_000L)
-        manager.addLocation(RunPoint(37.5, 127.0))
+        manager.applyLocation(LocationDecision(GpsSignal.GOOD, listOf(RunPoint(37.5, 127.0))))
         manager.pauseRun()
         val paused = manager.sessionState.value
-        manager.addLocation(RunPoint(37.8, 127.0))
+        manager.applyLocation(LocationDecision(GpsSignal.GOOD, listOf(RunPoint(37.8, 127.0))))
         manager.updateDuration(9_000L)
         assertEquals(paused, manager.sessionState.value)
     }

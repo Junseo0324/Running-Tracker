@@ -21,6 +21,9 @@
     <string name="resume">استئناف</string>
     <string name="start">ابدأ</string>
     <string name="finish">إنهاء</string>
+    <string name="gps_searching">جارٍ البحث عن GPS…</string>
+    <string name="gps_good">إشارة GPS جيدة</string>
+    <string name="gps_weak">إشارة GPS ضعيفة</string>
     <string name="gps_off_banner">GPS متوقف. شغّل GPS لتتبع موقعك.</string>
     <string name="run_detail_title">تفاصيل الجري</string>
     <string name="delete_run">حذف الجري</string>

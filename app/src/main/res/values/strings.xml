@@ -24,6 +24,9 @@
     <string name="resume">Resume</string>
     <string name="start">Start</string>
     <string name="finish">Finish</string>
+    <string name="gps_searching">Finding GPS…</string>
+    <string name="gps_good">GPS signal good</string>
+    <string name="gps_weak">Weak GPS signal</string>
     <string name="gps_off_banner">GPS is off. Turn on GPS to track your location.</string>
     <string name="run_detail_title">Run details</string>
     <string name="delete_run">Delete run</string>

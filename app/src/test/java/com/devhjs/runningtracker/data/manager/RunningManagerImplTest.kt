@@ -5,6 +5,8 @@ import com.devhjs.runningtracker.data.repository.RunSessionRepositoryImpl
 import com.devhjs.runningtracker.domain.model.RunCheckpoint
 import com.devhjs.runningtracker.domain.model.RunPoint
 import com.devhjs.runningtracker.domain.tracking.RunCalculator
+import com.devhjs.runningtracker.domain.tracking.location.GpsSignal
+import com.devhjs.runningtracker.domain.tracking.location.LocationDecision
 import com.devhjs.runningtracker.fake.FakeGpsStatusClient
 import com.devhjs.runningtracker.fake.FakeTempRunDataSource
 import com.devhjs.runningtracker.fake.testRunningManager
@@ -84,7 +86,7 @@ class RunningManagerImplTest {
     fun `stopRun은 추적을 멈추고 경로와 시간을 초기화한다`() = runTest {
         val manager = createManager()
         manager.startResumeRun()
-        manager.addLocation(RunPoint(37.0, 127.0))
+        manager.applyLocation(LocationDecision(GpsSignal.GOOD, listOf(RunPoint(37.0, 127.0))))
         manager.updateDuration(5_000L)
 
         manager.stopRun()
@@ -108,11 +110,11 @@ class RunningManagerImplTest {
     // --- 경로 누적 ---
 
     @Test
-    fun `첫 addLocation은 시작 구간에 좌표를 담는다`() = runTest {
+    fun `첫 applyLocation은 시작 구간에 좌표를 담는다`() = runTest {
         val manager = createManager()
         manager.startResumeRun()
 
-        manager.addLocation(RunPoint(37.5, 127.0))
+        manager.applyLocation(LocationDecision(GpsSignal.GOOD, listOf(RunPoint(37.5, 127.0))))
 
         val pathPoints = manager.sessionState.value.pathPoints
         assertEquals(1, pathPoints.size)
@@ -122,13 +124,13 @@ class RunningManagerImplTest {
     }
 
     @Test
-    fun `연속된 addLocation은 마지막 폴리라인에 누적된다`() = runTest {
+    fun `연속된 applyLocation은 마지막 폴리라인에 누적된다`() = runTest {
         val manager = createManager()
         manager.startResumeRun()
 
-        manager.addLocation(RunPoint(37.0, 127.0))
-        manager.addLocation(RunPoint(37.1, 127.1))
-        manager.addLocation(RunPoint(37.2, 127.2))
+        manager.applyLocation(LocationDecision(GpsSignal.GOOD, listOf(RunPoint(37.0, 127.0))))
+        manager.applyLocation(LocationDecision(GpsSignal.GOOD, listOf(RunPoint(37.1, 127.1))))
+        manager.applyLocation(LocationDecision(GpsSignal.GOOD, listOf(RunPoint(37.2, 127.2))))
 
         val pathPoints = manager.sessionState.value.pathPoints
         assertEquals(1, pathPoints.size)
@@ -136,13 +138,13 @@ class RunningManagerImplTest {
     }
 
     @Test
-    fun `location이 null이면 경로가 변하지 않는다`() = runTest {
+    fun `승인된 위치가 없으면 경로가 변하지 않는다`() = runTest {
         val manager = createManager()
         manager.startResumeRun()
-        manager.addLocation(RunPoint(37.0, 127.0))
+        manager.applyLocation(LocationDecision(GpsSignal.GOOD, listOf(RunPoint(37.0, 127.0))))
         val before = manager.sessionState.value.pathPoints.first().size
 
-        manager.addLocation(null)
+        manager.applyLocation(LocationDecision(GpsSignal.GOOD))
 
         assertEquals(before, manager.sessionState.value.pathPoints.first().size)
     }
@@ -151,11 +153,11 @@ class RunningManagerImplTest {
     fun `재개 이후의 좌표는 새 폴리라인에 담긴다`() = runTest {
         val manager = createManager()
         manager.startResumeRun()
-        manager.addLocation(RunPoint(37.0, 127.0))
+        manager.applyLocation(LocationDecision(GpsSignal.GOOD, listOf(RunPoint(37.0, 127.0))))
 
         manager.pauseRun()
         manager.startResumeRun()
-        manager.addLocation(RunPoint(37.5, 127.5))
+        manager.applyLocation(LocationDecision(GpsSignal.GOOD, listOf(RunPoint(37.5, 127.5))))
 
         val pathPoints = manager.sessionState.value.pathPoints
         assertEquals(2, pathPoints.size)
@@ -165,7 +167,7 @@ class RunningManagerImplTest {
     }
 
     @Test
-    fun `addLocation은 이전에 방출된 리스트를 변경하지 않고 새 리스트를 방출한다`() = runTest {
+    fun `applyLocation은 이전에 방출된 리스트를 변경하지 않고 새 리스트를 방출한다`() = runTest {
         val manager = createManager()
 
         manager.sessionState.map { it.pathPoints }.test {
@@ -173,11 +175,11 @@ class RunningManagerImplTest {
             manager.startResumeRun()
             assertTrue(awaitItem().single().isEmpty())
 
-            manager.addLocation(RunPoint(37.0, 127.0))
+            manager.applyLocation(LocationDecision(GpsSignal.GOOD, listOf(RunPoint(37.0, 127.0))))
             val first = awaitItem()
             assertEquals(1, first.first().size)
 
-            manager.addLocation(RunPoint(37.1, 127.1))
+            manager.applyLocation(LocationDecision(GpsSignal.GOOD, listOf(RunPoint(37.1, 127.1))))
             val second = awaitItem()
 
             // 이전 방출본이 뒤늦게 오염되지 않아야 StateFlow 구독자가 변경을 감지할 수 있다
@@ -207,8 +209,8 @@ class RunningManagerImplTest {
         val manager = createManager()
         manager.startResumeRun()
         manager.updateDuration(60_000L)
-        manager.addLocation(RunPoint(37.0, 127.0))
-        manager.addLocation(RunPoint(37.1, 127.1))
+        manager.applyLocation(LocationDecision(GpsSignal.GOOD, listOf(RunPoint(37.0, 127.0))))
+        manager.applyLocation(LocationDecision(GpsSignal.GOOD, listOf(RunPoint(37.1, 127.1))))
 
         manager.persistState()
 
@@ -266,7 +268,7 @@ class RunningManagerImplTest {
         val original = createManager()
         original.startResumeRun()
         original.updateDuration(30_000L)
-        original.addLocation(RunPoint(37.0, 127.0))
+        original.applyLocation(LocationDecision(GpsSignal.GOOD, listOf(RunPoint(37.0, 127.0))))
         original.persistState()
 
         val restored = createManager()

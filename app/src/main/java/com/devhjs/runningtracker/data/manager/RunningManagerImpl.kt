@@ -8,6 +8,8 @@ import com.devhjs.runningtracker.domain.model.RunStatus
 import com.devhjs.runningtracker.domain.repository.RunCheckpointRepository
 import com.devhjs.runningtracker.domain.repository.RunSessionRepository
 import com.devhjs.runningtracker.domain.tracking.RunCalculator
+import com.devhjs.runningtracker.domain.tracking.location.GpsSignal
+import com.devhjs.runningtracker.domain.tracking.location.LocationDecision
 import com.devhjs.runningtracker.domain.usecase.RestoreRunSessionUseCase
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -43,6 +45,7 @@ class RunningManagerImpl @Inject constructor(
                     startedAt = if (state.sessionId == null) now else state.startedAt,
                     status = RunStatus.RUNNING,
                     isRecovered = false,
+                    gpsSignal = GpsSignal.SEARCHING,
                     pathPoints = state.pathPoints + listOf(emptyList<RunPoint>())
                 )
             }
@@ -77,15 +80,24 @@ class RunningManagerImpl @Inject constructor(
         checkpoints.clear()
     }
 
-    override suspend fun addLocation(location: RunPoint?) {
-        if (location == null) return
+    override fun applyLocation(decision: LocationDecision) {
         repository.update { state ->
             if (!state.isTracking) return@update state
+            if (decision.points.isEmpty()) return@update state.copy(gpsSignal = decision.signal)
             val segments = state.pathPoints
-            val last = segments.lastOrNull().orEmpty()
+            val split = decision.newSegment && segments.lastOrNull()?.isNotEmpty() == true
+            val last = if (split) emptyList() else segments.lastOrNull().orEmpty()
+            var previous = last.lastOrNull()
+            var stats = state.stats
+            for (point in decision.points) {
+                stats = calculator.addPoint(stats, previous, point)
+                previous = point
+            }
+            val prefix = if (split) segments else segments.dropLast(1)
             state.copy(
-                pathPoints = segments.dropLast(1) + listOf(last + location),
-                stats = calculator.addPoint(state.stats, last.lastOrNull(), location)
+                gpsSignal = decision.signal,
+                pathPoints = prefix + listOf(last + decision.points),
+                stats = stats
             )
         }
     }
